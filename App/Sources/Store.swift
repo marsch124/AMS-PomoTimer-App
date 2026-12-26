@@ -678,9 +678,12 @@ final class Store: ObservableObject {
     @Published var broughtIn: WebImport.Added?
     private var inboxChecked = false
     /// A web backup laid into the app's folder "Bring in" (in iCloud Drive) is brought in at the start and then
-    /// moved to "Bring in/Done". Only once the shared file has been read, so nothing is added twice.
+    /// moved to "Bring in/Done".
     private func checkInbox() {
-        guard !inboxChecked, !isTestRun, fileState == .ready, hasReadSharedFile || !inCloud, let place else { return }
+        // Once the first look is over — also when iCloud holds no file yet (a brand-new app): bringing in adds
+        // records with their own fixed ids and old stamps, so doing it before another device's file arrives adds
+        // nothing twice, and the write itself still fetches first.
+        guard !inboxChecked, !isTestRun, fileState == .ready, sharedLoaded, let place else { return }
         inboxChecked = true
         let inbox = place.home.appendingPathComponent("Bring in")
         io.async { [weak self] in
