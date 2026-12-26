@@ -13,6 +13,13 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.1.1", date: "26 Dec 2026", new: [], changed: [], fixed: [
+            "Notices: one that came while the app was open could stop the app. Now it cannot.",
+            "Notices: the app set its notices again at the start and at every tap on Pause, Skip or plus and minus a minute, and stood still while the device was slow to answer. Now the screen never waits for that.",
+            "Notices: at every change all of them were taken away and then set again. Now only those no longer needed go; the others are replaced in one go, so none is lost.",
+            "Notices: if the device does not take one, a line on the timer says so. Before: nothing told you.",
+            "Notices: leaving the app, or quitting it on the Mac, right after a tap could cut the setting of notices short. Now the app finishes it first.",
+        ]),
         ChangeEntry(version: "0.1", date: "26 Dec 2026", new: [
             "The first version as a real app for iPhone, iPad and Mac. It takes over from the web app, which stays as it is.",
             "A session is a row of phases: start-up, preparation, Pomodoros with pauses, a long break, cool-down. Each kind has its own colour, symbol and chime.",

@@ -101,3 +101,8 @@ flame = days in a row, text.quote = a note, tag = a tag, play = start / on now.
 - `Core/Tests`: RunTests (the timer rules), DataTests (merge, built-ins, bring-in, figures), GuideTests.
 - `UITests/PomoUITests`: a quick timer for real (count, pause, +1, stop, keep), a template start and skip,
   the three other tabs.
+
+## 12. Notices made safe (0.1.1)
+- `RunCenter.setNotices`: removing and adding notices runs on one serial background queue, never on the main thread, in the order of the changes. Ids no longer wanted are removed; wanted ones are added under the same id, which replaces. The time left is counted at the moment a notice is handed over; a phase end that passed more than 2 seconds before is left out and its old notice removed. `StayAwake` holds a background task (iPhone, iPad) or an activity (Mac) until the notices are handed over. Quit on the Mac waits for that too, at most 2 seconds (`QuitDelegate`).
+- A notice the system does not take is said in the line on the timer; "not allowed" keeps its own card.
+- `willPresent` has the completion-handler form, answered on the main thread. A tap on a notice only opens the app, as before.

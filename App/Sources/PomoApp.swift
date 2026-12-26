@@ -4,6 +4,9 @@ import PomoCore
 
 @main
 struct PomoApp: App {
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(QuitDelegate.self) private var quit
+    #endif
     @StateObject private var model = AppModel()
 
     var body: some Scene {

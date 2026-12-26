@@ -308,7 +308,7 @@ final class RunCenter: NSObject, ObservableObject {
 
     // MARK: Notices for a locked screen
 
-    private static let noticeIDs = (0..<40).map { "phase-\($0)" } + ["waiting"]
+    nonisolated private static let noticeIDs = (0..<40).map { "phase-\($0)" } + ["waiting"]
 
     private func askForNotices() {
         guard !isTestRun else { return }
@@ -324,19 +324,31 @@ final class RunCenter: NSObject, ObservableObject {
         }
     }
 
+    /// One change after the other, and never on the screen's thread: taking a notice away WAITS for the system's
+    /// notification service, and the app would stand still as long as that is slow.
+    nonisolated private static let line = DispatchQueue(label: "com.schabbauer.AMSPomoTimer.notices", qos: .userInitiated)
+
     /// One notice for every phase end still to come (none while paused); set again at every change.
     private func setNotices(reset: Bool = true) {
         let center = UNUserNotificationCenter.current()
-        if reset { center.removePendingNotificationRequests(withIdentifiers: RunCenter.noticeIDs) }
-        guard let r = run else { center.removeDeliveredNotifications(withIdentifiers: RunCenter.noticeIDs); return }
+        let awake = StayAwake()
+        guard let r = run else {
+            RunCenter.line.async {
+                defer { awake.done() }
+                if reset { center.removePendingNotificationRequests(withIdentifiers: RunCenter.noticeIDs) }
+                center.removeDeliveredNotifications(withIdentifiers: RunCenter.noticeIDs)
+            }
+            return
+        }
         let now = Date()
+        var wanted: [(id: String, content: UNNotificationContent, at: Date)] = []
         func add(_ id: String, _ title: String, _ body: String, chime: String, in seconds: TimeInterval) {
             let c = UNMutableNotificationContent()
             c.title = title; c.body = body
             #if os(iOS)
             c.sound = soundOn ? UNNotificationSound(named: UNNotificationSoundName(chime + ".wav")) : nil
             #endif
-            center.add(UNNotificationRequest(identifier: id, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)))
+            wanted.append((id, c, now.addingTimeInterval(seconds)))
         }
         for (n, end) in (reset ? Array(r.comingEnds().prefix(40)) : []).enumerated() {
             let i = end.index
@@ -353,6 +365,29 @@ final class RunCenter: NSObject, ObservableObject {
         if r.state == .waiting, let since = r.idleSince, let next = r.nextStep {
             let left = since.addingTimeInterval(600).timeIntervalSince(now)
             if left > 1 { add("waiting", "Still waiting", "\(r.title(of: r.index)) is done. Open the app to start \(next.title).", chime: next.knownKind.chime, in: left) }
+        }
+        let requests = wanted
+        RunCenter.line.async { [weak self] in
+            // The app stood still in between: a phase end that passed more than 2 seconds ago gets no late notice.
+            let requests = requests.filter { $0.at.timeIntervalSinceNow > -2 }
+            if reset {
+                // A notice that stays is only replaced (same id), never taken away first.
+                let keep = Set(requests.map(\.id))
+                center.removePendingNotificationRequests(withIdentifiers: RunCenter.noticeIDs.filter { !keep.contains($0) })
+            }
+            let all = DispatchGroup()
+            for one in requests {
+                all.enter()
+                // Counted from the moment it is handed over, so a slow service does not make it late.
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, one.at.timeIntervalSinceNow), repeats: false)
+                center.add(UNNotificationRequest(identifier: one.id, content: one.content, trigger: trigger)) { error in
+                    defer { all.leave() }
+                    // Not allowed: the first screen says that already (`noticesOff`).
+                    guard let error, (error as? UNError)?.code != .notificationsNotAllowed else { return }
+                    Task { @MainActor in self?.notice = "A notice for a phase change could not be set: keep the app in front to hear it." }
+                }
+            }
+            all.notify(queue: RunCenter.line) { awake.done() }
         }
     }
 
@@ -475,14 +510,18 @@ final class RunCenter: NSObject, ObservableObject {
 extension RunCenter: UNUserNotificationCenterDelegate {
     /// App really in front: no banner and no notice sound — the app has played the chime itself. Half in front
     /// (Control Centre pulled down, the app switcher): the notice shows and rings, because the app did not.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        let front = await MainActor.run { self.inFront }
-        if front { return [] }
-        #if os(iOS)
-        return [.banner, .list, .sound]
-        #else
-        return [.banner, .list]
-        #endif
+    /// 🚨 Keep the form WITH a completion handler, answered on the screen's thread: the `async` form may answer from
+    /// another thread, and iOS stops the app for that.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        DispatchQueue.main.async {
+            let front = MainActor.assumeIsolated { self.inFront }
+            #if os(iOS)
+            completionHandler(front ? [] : [.banner, .list, .sound])
+            #else
+            completionHandler(front ? [] : [.banner, .list])
+            #endif
+        }
     }
 }
 
@@ -491,3 +530,58 @@ extension RunCenter: AVSpeechSynthesizerDelegate {
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { Task { @MainActor in self.keepAlive() } }
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { Task { @MainActor in self.keepAlive() } }
 }
+
+/// Keeps the app running after it was left, until the notices are handed over. iOS may ask for an earlier end.
+@MainActor
+final class StayAwake {
+    #if os(iOS)
+    private var id = UIBackgroundTaskIdentifier.invalid
+    init() {
+        id = UIApplication.shared.beginBackgroundTask(withName: "Notices") { MainActor.assumeIsolated { self.end() } }
+    }
+    private func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id); id = .invalid
+    }
+    #else
+    private var activity: NSObjectProtocol?
+    /// How many changes are still on their way to the system, and what waits for the last of them (Quit).
+    private static var open = 0
+    private static var whenEmpty: (() -> Void)?
+    init() {
+        activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Setting notices")
+        StayAwake.open += 1
+    }
+    private func end() {
+        guard let activity else { return }
+        ProcessInfo.processInfo.endActivity(activity)
+        self.activity = nil
+        StayAwake.open -= 1
+        if StayAwake.open == 0 { StayAwake.finish() }
+    }
+    private static func finish() { let work = whenEmpty; whenEmpty = nil; work?() }
+
+    /// True when nothing is on its way. Otherwise `work` runs once: when all is handed over, or after 2 seconds.
+    static func isEmpty(orThen work: @escaping () -> Void) -> Bool {
+        guard open > 0 else { return true }
+        whenEmpty = work
+        let limit = Timer(timeInterval: 2, repeats: false) { _ in MainActor.assumeIsolated { finish() } }
+        // While the app waits to quit, only this mode is sure to run.
+        RunLoop.main.add(limit, forMode: .modalPanel)
+        RunLoop.main.add(limit, forMode: .common)
+        return false
+    }
+    #endif
+    nonisolated func done() { DispatchQueue.main.async { MainActor.assumeIsolated { self.end() } } }
+}
+
+#if os(macOS)
+/// Quit right after Start, Pause or Stop: the app first hands its notices over (at most 2 seconds), so none is lost and
+/// none comes for a session that was stopped.
+@MainActor
+final class QuitDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        StayAwake.isEmpty(orThen: { sender.reply(toApplicationShouldTerminate: true) }) ? .terminateNow : .terminateLater
+    }
+}
+#endif

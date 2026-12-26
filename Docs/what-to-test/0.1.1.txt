@@ -1,0 +1,5 @@
+AMS PomoTimer 0.1.1: notices made safe. Nothing else changed.
+
+1. Start a short session and put another app in front: the notice comes at each phase change, on time.
+2. Pause, then Resume, then Skip quickly after each other: only the notices of the phases still to come arrive.
+3. Stop the session: no notice comes after that.
