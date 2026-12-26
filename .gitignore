@@ -1,0 +1,12 @@
+*.xcodeproj/
+build/
+.build/
+Core/.build/
+DerivedData/
+.DS_Store
+xcuserdata/
+build-*/
+# His real templates and sessions never come here.
+pomo.json
+pomo-local.json
+Bring in/

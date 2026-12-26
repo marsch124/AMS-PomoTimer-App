@@ -1,0 +1,13 @@
+AMS PomoTimer 0.1 — the first build of the real app (iPhone and iPad).
+
+Please try:
+1. Timer tab: tap "Classic Pomodoro" — it starts at once. Pause, +1 min, Skip, tap a phase to jump.
+2. Lock the iPhone while it runs: the countdown shows on the Lock Screen; at the phase change it chimes.
+   (Allow notices when the app asks at the first start.)
+3. Hold a template: "Before you start" — what you work on, tags, number of Pomodoros.
+4. Stop › keep in History: the page for a closing note opens. Then look at History.
+5. Templates: make your own, drag to reorder.
+6. Settings: daily goal, chimes and voice, How it works, What's new.
+
+Your web history is brought in on the Mac and comes over iCloud.
+Not in this build: German, QR sharing.

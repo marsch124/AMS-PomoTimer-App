@@ -1,0 +1,137 @@
+# XcodeGen spec — run `xcodegen generate`, then open AMSPomoTimer.xcodeproj (the .xcodeproj is not in git).
+# ONE app for iPhone, iPad and Mac. The rules live in Core/ (PomoCore, tested with `swift test --package-path Core`),
+# the screens in App/. 🚨 Nothing real ever goes in this repository: invented names, dates and figures only.
+name: AMSPomoTimer
+options:
+  bundleIdPrefix: com.schabbauer
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: D24ENP83QQ
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    # The version lives here only; the Info.plist reads it from these two.
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  PomoCore:
+    path: Core
+targets:
+  AMSPomoTimer:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+      - path: Shared
+    dependencies:
+      - package: PomoCore
+      # The Lock Screen card's own little program: iPhone and iPad only.
+      - target: PomoCard
+        embed: true
+        destinationFilters: [iOS]
+    entitlements:
+      path: App/Config/App.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.schabbauer.AMSPomoTimer]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.com.schabbauer.AMSPomoTimer]
+        com.apple.developer.icloud-services: [CloudDocuments]
+    settings:
+      base:
+        # The Mac file reads "AMS PomoTimer.app"; module and executable keep the joined name.
+        PRODUCT_NAME: "AMS PomoTimer"
+        ICON_NAME: "PomoTimer"
+        PRODUCT_MODULE_NAME: AMSPomoTimer
+        EXECUTABLE_NAME: AMSPomoTimer
+        # The owner's app identity in App Store Connect — never change it.
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSPomoTimer
+        # iPhone AND iPad. iPad means all four orientations (upload error 90474).
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_FILE: App/Config/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Config/App-macOS.entitlements
+    info:
+      path: App/Config/Info.plist
+      properties:
+        # The name under the icon: "PomoTimer" on every device.
+        CFBundleDisplayName: $(ICON_NAME)
+        CFBundleName: AMS PomoTimer
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleIconName: AppIcon
+        # The app's folder shows in iCloud Drive and in Files as "AMS PomoTimer" (pomo.json, the safety
+        # copies and the folder "Bring in").
+        NSUbiquitousContainers:
+          iCloud.com.schabbauer.AMSPomoTimer:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: AMS PomoTimer
+            NSUbiquitousContainerSupportedFolderLevels: Any
+        # A Mac category — a wrong one makes the Mac TestFlight install fail.
+        LSApplicationCategoryType: public.app-category.utilities
+        ITSAppUsesNonExemptEncryption: false
+        # The countdown on the Lock Screen and in the Dynamic Island.
+        NSSupportsLiveActivities: true
+        # While a session runs the app stays awake behind a locked screen, so the voice can say the next phase
+        # and the Lock Screen card moves on (iPhone and iPad).
+        UIBackgroundModes: [audio]
+        # Start links: amspomotimer://start?template=Name · amspomotimer://quick?min=25 · amspomotimer://last
+        CFBundleURLTypes:
+          - CFBundleURLName: com.schabbauer.AMSPomoTimer
+            CFBundleURLSchemes: [amspomotimer]
+        UIApplicationSupportsIndirectInputEvents: true
+        UIFileSharingEnabled: false
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  PomoCard:
+    type: app-extension
+    supportedDestinations: [iOS]
+    sources:
+      - path: PomoCard/Sources
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSPomoTimer.PomoCard
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: PomoCard/Config/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        # Lives inside the app only: an archive must hold ONE product (else it cannot be uploaded).
+        SKIP_INSTALL: YES
+    info:
+      path: PomoCard/Config/Info.plist
+      properties:
+        CFBundleDisplayName: PomoTimer
+        CFBundleName: PomoCard
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  AMSPomoTimerUITests:
+    type: bundle.ui-testing
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: UITests
+    dependencies:
+      - target: AMSPomoTimer
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSPomoTimerUITests
+        TEST_TARGET_NAME: AMSPomoTimer
+schemes:
+  AMSPomoTimer:
+    build:
+      targets:
+        AMSPomoTimer: all
+    test:
+      targets:
+        - AMSPomoTimerUITests

@@ -1,0 +1,11 @@
+AMS PomoTimer 0.1 — the first build of the real app (Mac).
+
+Please try:
+1. Timer tab: click "Classic Pomodoro" — it starts at once. The time left shows in the menu bar.
+2. Menu bar item: Pause, Skip, Open. It disappears when no session runs.
+3. Right-click a template: "Set up before starting".
+4. Stop › keep in History: the page for a closing note opens (Escape = Later).
+5. Templates: make your own, drag to reorder. Settings: daily goal, chimes and voice.
+
+Your web history (templates and sessions) is already brought in here.
+Not in this build: German, QR sharing.

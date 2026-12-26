@@ -1,0 +1,103 @@
+# AMS PomoTimer — specification
+
+Version 0.1 (build 1), 26 Dec 2026. The successor of the web app AMS PomoTimer 1.10.1 (which stays as it is).
+
+## 1. What it is
+A Pomodoro timer on iPhone, iPad and Mac. A **template** is a row of **phases**; starting a template runs its
+phases one after the other. Every finished session goes into **History**.
+
+## 2. Phases
+| Kind | Colour | Symbol | Usual length | Counts as focus |
+|---|---|---|---|---|
+| Start-up | amber D98A00 | sunrise.fill | 2 min | no |
+| Preparation | plum C2388F | list.clipboard.fill | 3 min | no |
+| Pomodoro | blue 2563EB | timer | 25 min | yes |
+| Pause | green 1F9D55 | cup.and.saucer.fill | 5 min | no |
+| Long break | violet 8B6FE8 | figure.walk | 15 min | no |
+| Cool-down | indigo 4338CA | moon.fill | 5 min | no |
+
+A phase has a kind, an optional own name and a length (5 s – 6 h; the editor offers 1–360 min). No teal anywhere;
+red only for alarms and Remove.
+
+## 3. Templates
+- Five built-in templates with fixed ids (`builtin_classic`, `builtin_four`, `builtin_deep`, `builtin_burst`,
+  `builtin_single`), so two devices never make them twice. An unchanged built-in carries the stamp "untouched" and
+  loses against any change. "Restore built-in templates" puts all five back as shipped; own templates stay.
+- A template has a name, a symbol (15 to pick from, none of them a phase's symbol), a colour (8, no teal, no red),
+  its phases, tags, an order, and "Next phase": as in Settings / starts by itself / waits for a tap.
+- Templates screen: drag to reorder, tap to change (Cancel + Save), Duplicate, Remove (asks first).
+- Editor: add a phase of any kind, add a block of n Pomodoros with pauses between, reorder by drag, remove a phase.
+  Save without a name or without phases says what is missing.
+
+## 4. Starting
+- Tap a template on the Timer tab: it starts at once.
+- Hold it (or its menu): "Before you start" — what you will work on, tags, the number of Pomodoros (the block
+  between the first and the last Pomodoro is repeated or cut; start-up and cool-down stay), wait for a tap or not.
+  This changes only this session, never the template.
+- Quick timer: one Pomodoro of 5/10/15/25/45/60 or any 1–180 min (a link may ask for up to 360).
+- Links: `amspomotimer://start?template=<name>`, `amspomotimer://quick?min=25`, `amspomotimer://last`,
+  `amspomotimer://timer`. A link never replaces a session that is on, and does nothing while a
+  page with Save is open. A link naming a template that is not there says so in a line on the Timer tab.
+
+## 5. The run
+- States: running, paused, waiting (a phase ended and the next waits for a tap), finished.
+- Running: Pause/Resume, −1 min / +1 min (never under 1 s left), Back (to the start of this phase; within its first
+  5 s to the phase before), Skip, tap a phase to jump, Interrupted (a counter), Stop.
+- Waiting and finished: "1 min more" / "5 min more" reopen the phase that just ended.
+- A phase counts as done — and a Pomodoro as one Pomodoro — when at least 80 % of its planned length was really
+  spent in it (skipping early or cutting it down with "−1 min" does not count it). Skipping the last phase before
+  that ends the session as "stopped early".
+  Focus time counts only seconds spent in Pomodoro phases, pauses excluded.
+- The clock is the truth: the app works out where the session is from the time, so it is right after sleep, a
+  locked phone or a closed window. If the app was not running when the session ended, the session ends at its
+  planned end. A run that is on is kept on the device and picked up after a restart.
+- Stop asks: keep in History or discard. Keep is offered only when there is something to keep: the session ran
+  to its end, or holds at least a minute of focus.
+- When a session is kept, a page opens for a closing note and tags ("Later" or "Save").
+
+## 6. Chimes, voice, locked devices
+- In front: a chime for the phase that begins (the web app's notes) and, if on, a voice saying its name.
+  The chime respects the iPhone's silent switch; the voice does not.
+- Behind or locked (iPhone, iPad): a notice with the phase's chime for every coming phase end, set when the session
+  starts and set again after every change. Respects silent mode and Focus. If notices are off for the app, the
+  Timer and Settings say so in an alarm line.
+- Live Activity: Lock Screen and Dynamic Island show the phase, its countdown and what comes next; the app, kept
+  awake by the silent sound, moves the card on at each change; should iOS put the app to sleep all the same, the
+  card moves on one phase by itself and then waits for the app. Paused and waiting show as words.
+- A silent sound keeps the app awake while a session runs so the voice can speak when locked (iPhone, iPad).
+- Mac: the app always plays the chime itself (it is awake wherever it is); its notices are silent banners.
+  A menu bar item with the time left while a session is on (Pause/Resume, Skip, Start next, Open); gone when
+  no session runs. The Mac does not nap the app while a session runs.
+- "Keep the screen on" (iPhone, iPad), Chimes and Voice are per device.
+
+## 7. History
+- Figures for today, this week (from Monday), all time: Pomodoros, focus time, sessions.
+- Days in a row (a day counts with ≥ 1 Pomodoro; today not yet done does not break it) and the longest row.
+- Charts: focus minutes of the last 28 days, focus by hour of day (a session's focus is spread evenly over the hours it ran through), focus per tag this week.
+- Sessions newest first by day; tap one: figures, closing note, what it was for, tags; Remove session (asks).
+- Daily goal 0–16 Pomodoros (0 = no goal); the goal card on the Timer tab shows done of goal and the row of days.
+
+## 8. Data
+- One file `pomo.json` in iCloud Drive (container `iCloud.com.schabbauer.AMSPomoTimer`), format 1.
+- Every template, session and the settings record carry a stamp; on reading, the newer record wins, a removed one
+  stays removed. Records a newer version wrote and this one cannot read are carried along untouched.
+- Each device also keeps its own copy and daily safety copies (Settings › Safety copies: make one, put one back).
+- A file from a newer format is not written over: the app says it needs an update.
+- A change that could not be kept shows "Not saved" and the page stays open.
+- Bring in from the web app: Settings › choose the web app's backup file (its Settings › Export), or a file laid
+  into the app's iCloud folder "Bring in" (the app makes the folder; read at start, then moved to "Bring in/Done"). Templates and
+  sessions get the ids `web_<id>`, so bringing the same file in twice adds nothing. Built-in web templates are not
+  brought in. The daily goal is taken only if none was set here. Web symbols and colours are mapped to the app's.
+
+## 9. Left out on purpose in 0.1
+German, QR sharing of templates, text-size setting, tick sounds, alert levels, "still there?" after 45 idle minutes.
+
+## 10. Signs
+See "Signs in this app" in How it works (`Core/Sources/PomoCore/Guide.swift`); the test `GuideTests` keeps the
+list complete. One mark means one thing: the tick = done, hand.tap = waits for a tap, hand.raised = interruption,
+flame = days in a row, text.quote = a note, tag = a tag, play = start / on now.
+
+## 11. Tests
+- `Core/Tests`: RunTests (the timer rules), DataTests (merge, built-ins, bring-in, figures), GuideTests.
+- `UITests/PomoUITests`: a quick timer for real (count, pause, +1, stop, keep), a template start and skip,
+  the three other tabs.

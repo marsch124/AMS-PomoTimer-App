@@ -1,0 +1,40 @@
+import Foundation
+
+// "What's new": every version, newest first, in plain words. A test checks the newest entry names the app's version.
+
+public struct ChangeEntry: Sendable, Equatable, Identifiable {
+    public let version: String
+    public let date: String
+    public let new: [String]
+    public let changed: [String]
+    public let fixed: [String]
+    public var id: String { version }
+}
+
+public enum ChangeLog {
+    public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.1", date: "26 Dec 2026", new: [
+            "The first version as a real app for iPhone, iPad and Mac. It takes over from the web app, which stays as it is.",
+            "A session is a row of phases: start-up, preparation, Pomodoros with pauses, a long break, cool-down. Each kind has its own colour, symbol and chime.",
+            "Templates: five are there from the start (Classic Pomodoro, Four Pomodoros, Deep Work 50/10, Short Burst, Single Pomodoro). Make your own, give each phase a name and a length, add a block of Pomodoros with pauses in one go, drag them into your order.",
+            "Tap a template to start at once. Hold it to write what you will work on, set tags, the number of Pomodoros and whether the next phase waits for a tap.",
+            "Quick timer: one single Pomodoro of 5, 10, 15, 25, 45 or 60 minutes, or any number.",
+            "The timer screen: a ring and a big countdown in the phase's colour, when the session ends, the list of phases to jump around in, pause, skip, back, plus and minus a minute, and a count of interruptions.",
+            "New against the web app: a phase change rings on a locked iPhone, and the countdown shows on the Lock Screen and in the Dynamic Island.",
+            "New against the web app: on the Mac the phase and the time left also sit in the menu bar while a session runs.",
+            "A voice can say the next phase at every change.",
+            "The next phase starts by itself, or waits for a tap — for all templates or for one. When a phase rang out, 1 min more or 5 min more reopens it.",
+            "When a session ends you can write a closing note. History keeps every session with its Pomodoros, focus time, tags, interruptions and note, and shows today, this week, all time, the last four weeks, the hours of the day and focus per tag.",
+            "Daily goal: a number of Pomodoros a day, with a ring on the first screen and the days in a row.",
+            "Your data is kept in iCloud and shows on your iPhone, iPad and Mac. A safety copy is made every day you use the app.",
+            "Settings brings in a backup file of the web app: your own templates, the whole history and the daily goal. Bringing the same file in again adds nothing twice.",
+            "Start links for Shortcuts and Deck Mate: amspomotimer://start?template=Name, amspomotimer://quick?min=25 and amspomotimer://last.",
+            "Settings has How it works, with Signs in this app, and What's new.",
+        ], changed: [
+            "Against the web app: the Pomodoro phase is blue instead of red-pink, because red is kept for alarms. The other phases have new colours too, none of them teal.",
+            "Against the web app: the icons inside the app are Apple's own symbols.",
+            "Left out on purpose: German, sharing a template as a QR code, and the text-size setting (the app follows the text size set on the device).",
+        ], fixed: []),
+    ]
+    public static var newest: ChangeEntry { entries[0] }
+}
