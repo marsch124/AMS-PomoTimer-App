@@ -34,6 +34,7 @@ struct StartSheet: View {
                     PartHeading(text: "What will you work on?", colour: Theme.history).padding(.top, 4).padding(.leading, 4)
                     Card {
                         TextField("e.g. Chapter four, first draft", text: $intention, axis: .vertical).lineLimit(1...3)
+                            .textFieldStyle(.seen)
                             .accessibilityIdentifier("start-intention")
                     }
                     PartHeading(text: "Tags", colour: Theme.history).padding(.top, 4).padding(.leading, 4)

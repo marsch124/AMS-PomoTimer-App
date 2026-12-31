@@ -13,6 +13,11 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.3.2", date: "31 Dec 2026", new: [], changed: [
+            "Every box you type in can be seen, by day and by night: a light field with a clear edge.",
+        ], fixed: [
+            "On the Mac the boxes for a template's name, a phase's name and minutes, a new tag, what you meant to work on and the closing note had the same colour as the card, so you could not see where to type.",
+        ]),
         ChangeEntry(version: "0.3.1", date: "31 Dec 2026", new: [
             "A session for a PARAGON task now tells PARAGON the real hours you worked: one line for each stretch of focus, in whole minutes, without pauses and breaks. Before, it told only when you stopped and how many minutes, so after a long pause the time stood at the wrong hours in PARAGON, or in the next day's note.",
             "PARAGON 429 or newer has Start a Pomodoro in a task's menu. It opens this app with the task, and the time comes back under Worked.",

@@ -1,0 +1,3 @@
+AMS PomoTimer 0.3.2 — every box you type in can be seen.
+1. Templates, open one: the name, phase names and minutes have a clear box (before they were invisible).
+2. History, open a session: tag, closing note and the one line have a box.

@@ -25,11 +25,9 @@ struct PhaseStrip: View {
 }
 
 extension View {
-    /// A place to type in on a card: a quiet box, the same on iPhone, iPad and Mac.
+    /// A place to type in on a card: the box that is seen, the same on iPhone, iPad and Mac.
     func inputBox() -> some View {
-        textFieldStyle(.plain)
-            .padding(.horizontal, 8).padding(.vertical, 7)
-            .background(Theme.page, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        textFieldStyle(.seen)
     }
     /// A card as a row of a List: no lines, no row colour, the page's own spacing.
     fileprivate func cardRow() -> some View {

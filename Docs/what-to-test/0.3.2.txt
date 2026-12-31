@@ -1,0 +1,4 @@
+AMS PomoTimer 0.3.2 — every box you type in can be seen.
+1. Templates, open one: the name, each phase's name and its minutes are boxes.
+2. Start a session: "What will you work on?" is a box.
+3. History, open a session: tag, note and "What you meant to work on" are boxes. Look also with dark mode.

@@ -1,6 +1,6 @@
 # AMS PomoTimer — specification
 
-Version 0.3.1 (build 5), 31 Dec 2026. The successor of the web app AMS PomoTimer 1.10.1 (which stays as it is).
+Version 0.3.2 (build 6), 31 Dec 2026. The successor of the web app AMS PomoTimer 1.10.1 (which stays as it is).
 
 ## 1. What it is
 A Pomodoro timer on iPhone, iPad and Mac. A **template** is a row of **phases**; starting a template runs its
@@ -126,3 +126,6 @@ flame = days in a row, text.quote = a note, tag = a tag, play = start / on now.
 - `abilities/pomotimer.json` in the same folder says `{"build": 5, "can": ["taskStart", "report"]}`, written at each opening when it changed.
 - Changing or removing the session in History later does not change the line.
 - Not in this version: a way back to PARAGON after the session.
+
+## 15. Text boxes that are seen (0.3.2)
+Every typed field wears one box (`App/Sources/SeenBox.swift`): padding 8 × 5 points, corner 7, white by day and white at 10 % by night, an edge of the text colour at 28 % by day and 38 % by night. Same on iPhone, iPad and Mac: template name, phase name, phase minutes, new tag, closing note, "What you meant to work on", and "What will you work on?" on the start sheet.
