@@ -5,7 +5,7 @@ import Foundation
 // 0.1 has words and signs only; pictures of the real screens follow (they are paused for every app until 31 Dec 2026).
 
 public enum Guide {
-    public static let appVersion = "0.1.1"
+    public static let appVersion = "0.3"
 
     /// One mark or colour with its meaning in a few plain words.
     public struct Sign: Sendable, Equatable, Identifiable {
@@ -47,6 +47,7 @@ public enum Guide {
             "Tap a template to start it at once.",
             "Hold a template to write what you will work on, set tags and the number of Pomodoros first.",
             "The quick timer is one single Pomodoro of the minutes you pick.",
+            "A start link from another app starts a session, or a line says why it did not.",
         ]),
         Part(id: "timer", title: "While it runs", symbol: "timer", hex: Hex.timer, lines: [
             "The ring and the big figure count the phase down; below is when the whole session ends.",
@@ -69,6 +70,7 @@ public enum Guide {
         ]),
         Part(id: "history", title: "History and goal", symbol: "chart.bar.fill", hex: Hex.history, lines: [
             "Every session is kept with its Pomodoros, focus time, tags and your closing note.",
+            "A session you left without Done is kept by itself when you open the app 10 minutes later or more.",
             "A Pomodoro counts when it rang out, or when you left it after 80 % of its time.",
             "The daily goal is a number of Pomodoros; the ring on the first screen fills up.",
             "Days in a row counts the days with at least one Pomodoro.",
@@ -102,6 +104,7 @@ public enum Guide {
         Sign(id: "note", symbol: "text.quote", hex: Hex.history, name: "Quote", meaning: "What you meant to work on, or your closing note."),
         Sign(id: "voice", symbol: "speaker.wave.2.fill", hex: Hex.alerts, name: "Speaker", meaning: "Chimes and the voice."),
         Sign(id: "cloud", symbol: "icloud.fill", hex: Hex.storage, name: "Grey cloud", meaning: "A line about iCloud and saving."),
+        Sign(id: "info", symbol: "info.circle.fill", hex: Hex.storage, name: "Grey i", meaning: "A line that says what happened, or why nothing started."),
         Sign(id: "alarm", symbol: "exclamationmark.triangle.fill", hex: Hex.alarm, name: "Red triangle", meaning: "Something could not be saved or read."),
     ]
 }

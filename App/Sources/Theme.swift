@@ -175,11 +175,13 @@ struct Card<Content: View>: View {
 struct NoticeCard: View {
     var text: String
     var alarm = false
+    /// The grey cloud is for lines about iCloud and saving; the timer's own lines carry the (i).
+    var symbol = "icloud.fill"
     var id = "notice"
     var body: some View {
         Card(wash: alarm ? Theme.warn : Theme.storage) {
             HStack(alignment: .top, spacing: 8) {
-                IconBadge(symbol: alarm ? "exclamationmark.triangle.fill" : "icloud.fill", colour: alarm ? Theme.warn : Theme.storage, size: 30)
+                IconBadge(symbol: alarm ? "exclamationmark.triangle.fill" : symbol, colour: alarm ? Theme.warn : Theme.storage, size: 30)
                 Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -29,6 +29,8 @@ struct TimerScreen: View {
             Text(center.worthKeeping ? "Kept: the Pomodoros and focus time so far go into History. Discarded: nothing is kept."
                                      : "Under a minute of focus so far: there is nothing to keep in History yet.")
         }
+        // Another session has begun (a start link): the question was about the one before.
+        .onChange(of: center.run?.id) { askStop = false }
         .screenID("timer")
     }
 
@@ -37,12 +39,18 @@ struct TimerScreen: View {
         let colour = run.state == .finished ? Theme.history : Theme.phase(kind)
         Page(maxWidth: 520) {
             if let line = center.notice {
-                Button { center.notice = nil } label: { NoticeCard(text: line + " Tap to close this line.", id: "timer-notice") }.buttonStyle(.plain)
+                Button { center.notice = nil } label: { NoticeCard(text: line + " Tap to close this line.", symbol: "info.circle.fill", id: "timer-notice") }.buttonStyle(.plain)
             }
             if !run.intention.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "text.quote").foregroundStyle(Theme.history).accessibilityHidden(true)
-                    Text(run.intention).font(.subheadline).lineLimit(2)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(run.intention).font(.subheadline).lineLimit(2)
+                        // The PARAGON project the task belongs to, when a start link named it.
+                        if let project = run.job?.projectTitle, project != run.intention {
+                            Text(project).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
                 }
                 .padding(.horizontal, 4).accessibilityElement(children: .combine).accessibilityIdentifier("timer-intention")
             }

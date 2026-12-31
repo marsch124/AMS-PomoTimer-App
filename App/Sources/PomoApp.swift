@@ -10,12 +10,14 @@ struct PomoApp: App {
     @StateObject private var model = AppModel()
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootView()
                 .environmentObject(model.store).environmentObject(model.nav).environmentObject(model.center)
                 .modifier(TestLook())
                 #if os(macOS)
                 .frame(minWidth: 420, minHeight: 560)
+                // A start link uses the window that is open, never a second one.
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 #endif
         }
         #if os(macOS)
@@ -23,6 +25,7 @@ struct PomoApp: App {
         // One window: the app keeps one place (which tab, which page with Save is open) for itself, so a
         // second window would only mirror the first — and an alert could show in the wrong one.
         .commands { CommandGroup(replacing: .newItem) { } }
+        .handlesExternalEvents(matching: ["*"])
         #endif
 
         #if os(macOS)
@@ -96,6 +99,7 @@ final class BarTitle: ObservableObject {
 /// What opens under the menu bar item.
 private struct BarMenu: View {
     @EnvironmentObject private var center: RunCenter
+    @Environment(\.openWindow) private var openWindow
     var body: some View {
         if let run = center.run {
             Text(run.state == .finished ? "\(run.name): done" : "\(run.title(of: run.index)) · \(run.name)")
@@ -117,8 +121,15 @@ private struct BarMenu: View {
         Button("Open AMS PomoTimer") { showWindow() }
     }
     private func showWindow() {
+        // Hidden (Command-H): its windows come back by themselves, a moment later.
+        let wait = NSApp.isHidden ? 0.4 : 0
+        if NSApp.isHidden { NSApp.unhide(nil) }
         NSApp.activate(ignoringOtherApps: true)
-        for w in NSApp.windows where w.canBecomeMain { w.makeKeyAndOrderFront(nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            let open = NSApp.windows.filter { $0.canBecomeMain && ($0.isVisible || $0.isMiniaturized) }
+            // The window was closed: it is made again (it is the only one).
+            if open.isEmpty { openWindow(id: "main") } else { open.forEach { $0.makeKeyAndOrderFront(nil) } }
+        }
     }
 }
 #endif
@@ -221,7 +232,7 @@ struct RootView: View {
         }
         .tint(Theme.timer)
         .notSavedAlert(onSheet: false)
-        .sheet(item: $nav.sheet) { sheet in
+        .sheet(item: $nav.sheet, onDismiss: { if center.pageClosed() { nav.tab = .timer } }) { sheet in
             Group {
                 switch sheet {
                 case .start(let id): StartSheet(templateID: id)
@@ -230,29 +241,36 @@ struct RootView: View {
                 case .session(let id, let justEnded): SessionSheet(sessionID: id, justEnded: justEnded)
                 }
             }
+            // A start link while this page is open: said here, and it starts when the page closes.
+            .alert(center.heldNotice?.title ?? "", isPresented: Binding(get: { center.heldNotice != nil }, set: { if !$0 { center.heldNotice = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(center.heldNotice?.text ?? "") }
             .environmentObject(store).environmentObject(nav).environmentObject(center)
             .modifier(TestLook())
         }
-        .onAppear { store.firstScreenShown(); openForPictures() }
+        .onAppear { store.firstScreenShown(); openForPictures(); opened(center.ended); cameToTheFront() }
         .onChange(of: phase) { _, new in
-            if new == .active { store.cameToFront(); center.catchUp(); center.refreshNotices() }
+            if new == .active { store.cameToFront(); center.catchUp(); cameToTheFront(); center.refreshNotices() }
             else {
                 store.flush()
                 if new == .background { store.wentToBack() }
             }
         }
         // A session went into History: the page for the closing note opens (unless another page with Save is open).
-        .onChange(of: center.ended) { _, session in
-            guard let session else { return }
-            center.ended = nil
-            if nav.sheet == nil { nav.sheet = .session(session.id, justEnded: true) }
-        }
+        .onChange(of: center.ended) { _, session in opened(session) }
         // Start links and a tap on the Lock Screen card: the timer shows.
         .onOpenURL { url in
-            guard nav.sheet == nil, center.open(url) else { return }
-            nav.tab = .timer
+            if center.open(url, pageOpen: nav.sheet != nil) { nav.tab = .timer }
         }
     }
+
+    /// Also at the window's first moment: on the Mac a session can be kept from the menu bar with the window closed.
+    private func opened(_ session: Session?) {
+        guard let session else { return }
+        center.ended = nil
+        if nav.sheet == nil { nav.sheet = .session(session.id, justEnded: true) }
+    }
+    private func cameToTheFront() { if center.opened(), nav.sheet == nil { nav.tab = .timer } }
 
     /// `-open templates|history|settings|guide|whatsnew|copies` opens on that page and
     /// `-sheet start|template|newtemplate|session|ended` opens that page with Save (pictures and screen tests).

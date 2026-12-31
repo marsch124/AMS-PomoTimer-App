@@ -14,5 +14,9 @@
 	<array>
 		<string>iCloud.com.schabbauer.AMSPomoTimer</string>
 	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.schabbauer.amspara</string>
+	</array>
 </dict>
 </plist>

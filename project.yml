@@ -14,8 +14,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     # The version lives here only; the Info.plist reads it from these two.
-    MARKETING_VERSION: "0.1.1"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "0.3"
+    CURRENT_PROJECT_VERSION: "4"
 packages:
   PomoCore:
     path: Core
@@ -39,6 +39,8 @@ targets:
         com.apple.developer.icloud-container-identifiers: [iCloud.com.schabbauer.AMSPomoTimer]
         com.apple.developer.ubiquity-container-identifiers: [iCloud.com.schabbauer.AMSPomoTimer]
         com.apple.developer.icloud-services: [CloudDocuments]
+        # PARAGON's shared folder: what this app can do for it, and the time worked on its tasks (0.3).
+        com.apple.security.application-groups: [group.com.schabbauer.amspara]
     settings:
       base:
         # The Mac file reads "AMS PomoTimer.app"; module and executable keep the joined name.

@@ -1,0 +1,6 @@
+AMS PomoTimer 0.3: start links never go quiet, and a session can know its task.
+
+1. With the window open, click a start link: no second window opens.
+2. Start a session, close the window, then choose Open AMS PomoTimer in the menu bar: the window comes back.
+3. While a session is on, click a start link: a line says which session is on and that nothing new was started.
+4. PARAGON does not start sessions yet; that comes with its next version.

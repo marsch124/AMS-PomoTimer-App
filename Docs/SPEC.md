@@ -1,6 +1,6 @@
 # AMS PomoTimer — specification
 
-Version 0.1 (build 1), 26 Dec 2026. The successor of the web app AMS PomoTimer 1.10.1 (which stays as it is).
+Version 0.3 (build 4), 31 Dec 2026. The successor of the web app AMS PomoTimer 1.10.1 (which stays as it is).
 
 ## 1. What it is
 A Pomodoro timer on iPhone, iPad and Mac. A **template** is a row of **phases**; starting a template runs its
@@ -36,8 +36,7 @@ red only for alarms and Remove.
   This changes only this session, never the template.
 - Quick timer: one Pomodoro of 5/10/15/25/45/60 or any 1–180 min (a link may ask for up to 360).
 - Links: `amspomotimer://start?template=<name>`, `amspomotimer://quick?min=25`, `amspomotimer://last`,
-  `amspomotimer://timer`. A link never replaces a session that is on, and does nothing while a
-  page with Save is open. A link naming a template that is not there says so in a line on the Timer tab.
+  `amspomotimer://timer`. A link never replaces a session that is on. All rules: section 13.
 
 ## 5. The run
 - States: running, paused, waiting (a phase ended and the next waits for a tap), finished.
@@ -99,10 +98,29 @@ flame = days in a row, text.quote = a note, tag = a tag, play = start / on now.
 
 ## 11. Tests
 - `Core/Tests`: RunTests (the timer rules), DataTests (merge, built-ins, bring-in, figures), GuideTests.
-- `UITests/PomoUITests`: a quick timer for real (count, pause, +1, stop, keep), a template start and skip,
+- `UITests/PomoUITests`: a quick timer for real (count, pause, +1, stop), a session for a task that is kept, start links at a cold start, a template start and skip,
   the three other tabs.
 
 ## 12. Notices made safe (0.1.1)
 - `RunCenter.setNotices`: removing and adding notices runs on one serial background queue, never on the main thread, in the order of the changes. Ids no longer wanted are removed; wanted ones are added under the same id, which replaces. The time left is counted at the moment a notice is handed over; a phase end that passed more than 2 seconds before is left out and its old notice removed. `StayAwake` holds a background task (iPhone, iPad) or an activity (Mac) until the notices are handed over. Quit on the Mac waits for that too, at most 2 seconds (`QuitDelegate`).
 - A notice the system does not take is said in the line on the timer; "not allowed" keeps its own card.
 - `willPresent` has the completion-handler form, answered on the main thread. A tap on a notice only opens the app, as before.
+
+## 13. Sound start links (0.3, "T1" of the plan from idea to project)
+- Read by `StartLink` (Core). Every link gets an answer: a session starts, the timer shows, or a line says why not.
+- `start?template=<name>`: that template (case and extra spaces ignored). No `template`: the one used last; is it gone, the first one; is there none, one Pomodoro of 25 minutes. The same for `last`. For a link with a task only templates with a Pomodoro count, because only that time is focus time. `quick?min=` 1–360, 25 when missing.
+- Not started, with a line on the Timer tab: a session is on (running, paused, waiting for a tap: each in its own words), the template is not there, it has no phases, it has no Pomodoro and the link carries a task, the link's word is unknown, `min` is not a number.
+- A page with Save is open: an alert on that page says that the link starts when the page closes; closing it (Save, Cancel, Later) starts it. A link that cannot start says why there at once (and on the Timer tab) and does not wait. `timer` (also a tap on the Lock Screen card) leaves the page and a waiting link alone. Only the newest link waits; the alert says when it takes the place of another. It is not kept when the app is quit.
+- The last session has ended and waits for Done: it is kept in History and the new one starts; a line says so.
+- **A finished session keeps itself:** when the app is opened (start, or to the front) and the session ended 10 minutes ago or more. The Timer tab shows with a line that says when it ended (with the day when that was not today) and that it was kept; the closing note can be written in History. Within the 10 minutes it stays, for "1 min more" and the closing note. Without a minute of focus and not run to its end, it goes and the line says so. If it cannot be kept, it stays on the timer. While a newer version's data blocks saving, it is not tried. A session that is in History already keeps its note, words and tags (and stays removed when it was).
+- A session's id is made from its run's id, so a run kept twice is one record.
+- Mac: a link uses the open window (`handlesExternalEvents`); there is one window. "Open AMS PomoTimer" in the menu bar makes it again when it was closed; a session kept from the menu bar with the window closed shows its closing-note page when the window is back.
+
+## 14. A session knows its task (0.3, "T2")
+- `start` and `quick` take, all optional: `task` (the words, one line, 300 letters at most), `taskID` (PARAGON's mark, `t` + 4–12 hex), `project` (`p-` + 12 hex), `title` (the project's name). A mark that does not fit is left out. Without task, taskID or project the session has no task.
+- The task's words (else the project's name) are the session's "what you will work on"; the timer shows the project under it. `Run.job` holds all four; a run saved by an older version reads without it. `pomo.json` is unchanged (format 1).
+- **The time for PARAGON:** when a session with a task is kept (Stop and keep, Done, or by itself) and holds a minute of focus, the device where that happened writes one line to `worked/pomotimer.jsonl` in PARAGON's app group: `{key, project, projectTitle, task, taskID, end, focusMinutes, device}`; missing ones are left out. `key` = the session's id, `end` = ISO 8601 in UTC without parts of a second, `focusMinutes` rounded. The same key is never written twice. Lines older than 60 days go; lines this version cannot read stay. Discarded: no line.
+- The file is written whole in one step. PARAGON only reads it and remembers the keys it took. A line that cannot be written waits in this device's settings, the app says so, and it is tried again each time the app opens.
+- `abilities/pomotimer.json` in the same folder says `{"build": 4, "can": ["taskStart", "report"]}`, written at each opening when it changed.
+- Changing or removing the session in History later does not change the line.
+- Not in this version: a way back to PARAGON after the session.

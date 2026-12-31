@@ -1,0 +1,6 @@
+AMS PomoTimer 0.3: start links never go quiet, and a session can know its task.
+
+1. Start a session. Then open a start link (Shortcuts or Deck Mate): a line says which session is on and that nothing new was started.
+2. Hold a template, so that "Before you start" is open, and open a start link: the page says that it waits. Tap Cancel: the session starts.
+3. Let a short quick timer run to its end and leave the app. Open it 10 minutes later: the session is in History and a line says so.
+4. PARAGON does not start sessions yet; that comes with its next version.

@@ -13,6 +13,22 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.3", date: "31 Dec 2026", new: [
+            "A session can be for a task of PARAGON: a start link may carry the task and its project. The timer shows both, and the task goes into History as what you worked on.",
+            "When you keep such a session, its focus time is laid ready for PARAGON on this device. A coming PARAGON version reads it and offers the button to start; until then only the preparation is done.",
+            "A session that ended and was left without Done is kept in History by itself when you open the app 10 minutes later or more, and a line says so. Before, it waited for Done until you came back to it, and no new one could start.",
+            "A start link without a template name starts the template you used last.",
+        ], changed: [
+            "A start link that comes while a session is on: a line says which session is on and that nothing new was started. Before: nothing told you.",
+            "A start link that comes while a page with Save is open: the page says so, and the session starts when you close the page. If it cannot start, the page says why. Before: the link was lost without a word.",
+            "A start link that comes when the last session has ended and only waits for Done: that session is kept in History, and the new one starts.",
+            "A line about your session, or about what came in from the web app, now has a grey i. Before it had the cloud, which is for iCloud and saving.",
+        ], fixed: [
+            "Mac: a start link could open a second window. Now it uses the one that is open.",
+            "Mac: Open AMS PomoTimer in the menu bar did nothing when the window was closed. Now the window comes back.",
+            "A session kept twice, because the app closed in the middle of it, is one line in History, not two.",
+            "A start link with a word the app does not know, a number of minutes that is no number, or a template without phases says so.",
+        ]),
         ChangeEntry(version: "0.1.1", date: "26 Dec 2026", new: [], changed: [], fixed: [
             "Notices: one that came while the app was open could stop the app. Now it cannot.",
             "Notices: the app set its notices again at the start and at every tap on Pause, Skip or plus and minus a minute, and stood still while the device was slow to answer. Now the screen never waits for that.",

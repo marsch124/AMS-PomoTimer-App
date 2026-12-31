@@ -45,6 +45,16 @@ final class RunCenter: NSObject, ObservableObject {
     private let defaults: UserDefaults
     private let isTestRun: Bool
     private weak var store: Store?
+    /// PARAGON's shared folder: the time of sessions started for one of its tasks goes there.
+    private let paragon: ParagonFolder
+    /// A start link that came while a page with Save was open: it starts when that page closes.
+    private var held: StartLink?
+    /// What the page with Save says about it.
+    @Published var heldNotice: HeldNotice?
+    struct HeldNotice: Equatable { var title: String; var text: String }
+    /// The last line about a session that kept itself.
+    private var keptLine: String?
+    private var sayLater: Task<Void, Never>?
     private var clock: Timer?
     private let voice = AVSpeechSynthesizer()
     private var sounds: [String: SystemSoundID] = [:]
@@ -57,6 +67,7 @@ final class RunCenter: NSObject, ObservableObject {
         defaults = isTestRun ? (UserDefaults(suiteName: "AMSPomoTimer-Test") ?? .standard) : .standard
         defaults.register(defaults: [Key.sound: true, Key.voice: false, Key.awake: true])
         soundOn = defaults.bool(forKey: Key.sound); voiceOn = defaults.bool(forKey: Key.voice); keepAwake = defaults.bool(forKey: Key.awake)
+        paragon = ParagonFolder(defaults: defaults, isTestRun: isTestRun)
         super.init()
         if isTestRun { run = RunCenter.pictureRun(store.data) }
         else if let raw = defaults.data(forKey: Key.run), let saved = try? JSONDecoder.app.decode(Run.self, from: raw) { run = saved }
@@ -70,20 +81,28 @@ final class RunCenter: NSObject, ObservableObject {
 
     // MARK: Starting
 
-    /// Starts a session. `pomodoros` and `waitForTap` are the choices of the page "Before you start".
-    func start(_ template: Template, intention: String = "", tags: [String]? = nil, pomodoros: Int? = nil, waitForTap: Bool? = nil) {
-        guard run == nil, let store else { return }
+    /// Starts a session. `pomodoros` and `waitForTap` are the choices of the page "Before you start". False when
+    /// it did not start; the line on the timer then says why.
+    @discardableResult
+    func start(_ template: Template, intention: String = "", tags: [String]? = nil, pomodoros: Int? = nil, waitForTap: Bool? = nil, job: Job? = nil) -> Bool {
+        guard let store else { return false }
+        if let run { notice = StartLink.busy(run); return false }
         var t = template
         if let pomodoros { t = t.withPomodoros(pomodoros) }
         if let waitForTap { t.autoAdvance = !waitForTap }
-        let new = Run(template: t, autoAdvance: store.data.settings.autoAdvance, intention: intention, tags: tags, now: Date())
-        guard new.state == .running else { return }
+        var new = Run(template: t, autoAdvance: store.data.settings.autoAdvance, intention: intention, tags: tags, now: Date())
+        guard new.state == .running else { notice = "The template “\(t.name)” has no phases yet."; return false }
+        new.job = job
         defaults.set(template.id, forKey: Key.last)
         begin(new)
+        return true
     }
-    func startQuick(minutes: Int) {
-        guard run == nil else { return }
-        begin(Run.quick(minutes: minutes, now: Date()))
+    func startQuick(minutes: Int, job: Job? = nil) {
+        if let run { notice = StartLink.busy(run); return }
+        var new = Run.quick(minutes: minutes, now: Date())
+        new.job = job
+        new.intention = job?.words ?? ""
+        begin(new)
     }
     private func begin(_ new: Run) {
         run = new; notice = nil
@@ -92,24 +111,115 @@ final class RunCenter: NSObject, ObservableObject {
         changed()
     }
 
-    /// A start link: amspomotimer://start?template=Name · quick?min=25 · last · timer. True when it was one.
+    /// A start link (`PomoCore.StartLink`). `pageOpen`: a page with Save is open, so the link waits for it to close
+    /// and that page says so — or says at once why it cannot start. True when the timer should show.
     @discardableResult
-    func open(_ url: URL) -> Bool {
-        guard url.scheme?.lowercased() == "amspomotimer", let store else { return false }
-        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
-        guard run == nil else { return true }       // a session is running: the link only shows it
-        switch url.host?.lowercased() {
-        case "start":
-            let name = value("template") ?? ""
-            if let t = store.data.template(named: name) { start(t) }
-            else { notice = "The start link asks for the template “\(name)”, and there is none with that name." }
-        case "quick": startQuick(minutes: value("min").flatMap { Int($0) } ?? 25)
-        case "last": if let t = lastTemplateID.flatMap({ store.data.template($0) }) ?? store.data.liveTemplates.first { start(t) }
-        default: break
+    func open(_ url: URL, pageOpen: Bool = false) -> Bool {
+        guard let link = StartLink(url), let store else { return false }
+        guard pageOpen else { follow(link); return true }
+        // Only the timer is asked for (a tap on the Lock Screen card): the page stays, and a link that waits, too.
+        if link.what == .show { return false }
+        catchUp()
+        if let why = reason(link, store) {
+            // Also on the timer: a question open on that page can keep this alert from showing.
+            notice = withKept(why)
+            say(HeldNotice(title: "Nothing was started", text: why))
+            return false
         }
+        let words = link.job?.words ?? ""
+        var text = "A start link came in" + (words.isEmpty ? "" : " for “\(words)”") + ". It starts when you close this page."
+        if held != nil { text += " It takes the place of the link before it." }
+        held = link
+        say(HeldNotice(title: "Not started yet", text: text))
+        return false
+    }
+    /// An alert that is showing does not change its words: it goes first.
+    private func say(_ new: HeldNotice) {
+        guard heldNotice != nil else { heldNotice = new; return }
+        heldNotice = nil
+        sayLater?.cancel()
+        sayLater = Task { try? await Task.sleep(for: .milliseconds(500)); if !Task.isCancelled { heldNotice = new } }
+    }
+    /// The line about a session that has just kept itself is not lost when another line comes.
+    private func withKept(_ line: String) -> String { notice != nil && notice == keptLine ? "\(notice ?? "") \(line)" : line }
+    /// Why this link cannot start anything now; nil when it can.
+    private func reason(_ link: StartLink, _ store: Store) -> String? {
+        if link.what == .show { return nil }
+        if case .no(let why) = link.answer(templates: store.data.liveTemplates, last: lastTemplateID) { return why }
+        if let run, run.state != .finished || store.needsUpdate { return StartLink.busy(run) }
+        return nil
+    }
+    /// The page with Save has closed. True when a link waited for that.
+    func pageClosed() -> Bool {
+        sayLater?.cancel()
+        heldNotice = nil
+        guard let link = held else { return false }
+        held = nil
+        follow(link)
         return true
     }
+    private func follow(_ link: StartLink) {
+        guard let store else { return }
+        catchUp()
+        if link.what == .show { return }
+        if let why = reason(link, store) { notice = withKept(why); return }
+        // The line about a session that has just kept itself stays, also when the new one starts.
+        var kept = notice != nil && notice == keptLine ? keptLine : nil
+        // A session that ran to its end only waits for Done: it is kept, and the new one starts.
+        if run?.state == .finished { kept = keepFinished() }
+        if let run { notice = StartLink.busy(run); return }
+        switch link.answer(templates: store.data.liveTemplates, last: lastTemplateID) {
+        case .start(let t): start(t, intention: link.job?.words ?? "", job: link.job)
+        case .quick(let m): startQuick(minutes: m, job: link.job)
+        case .show, .no: break
+        }
+        if let kept { notice = kept }
+    }
+
+    // MARK: A finished session keeps itself
+
+    /// The app was opened: a session that ended ten minutes ago or more is kept without Done, and a line says so.
+    /// True when that happened (the timer, which has the line, should show).
+    func opened() -> Bool {
+        paragon.sayAbilities()
+        paragon.hand()
+        guard run?.keepsItself(Date()) == true, let line = keepFinished() else { return false }
+        notice = line
+        return true
+    }
+    /// Keeps the finished session without opening the page for the closing note. The line to show; nil when it
+    /// could not be kept (then the session stays on the timer; a newer version's data has its own card).
+    private func keepFinished() -> String? {
+        guard var r = run, r.state == .finished, let store, !store.needsUpdate else { return nil }
+        let session = r.end(Date())
+        var line = "“\(session.name)” ended without a minute of focus, so there was nothing to keep."
+        if Run.worthKeeping(session) {
+            guard keep(session) else { return nil }
+            let end = session.endedAt
+            let time = end.formatted(date: .omitted, time: .shortened)
+            line = "“\(session.name)” ended \(Calendar.current.isDateInToday(end) ? "at \(time)" : "on \(end.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(time)") and was kept in History."
+            if !report(session, r.job) { line += " " + RunCenter.waits }
+        }
+        run = nil
+        keptLine = line
+        changed()
+        return line
+    }
+    /// Into History. Is it there already (the app closed right after), his note, words and tags stay, or its removal.
+    private func keep(_ session: Session) -> Bool {
+        guard let store else { return false }
+        guard let old = store.data.sessions.first(where: { $0.id == session.id }) else { return store.addSession(session) }
+        if old.isRemoved || old.endedAt >= session.endedAt { return true }
+        var new = session
+        new.note = old.note; new.intention = old.intention; new.tags = old.tags
+        return store.saveSession(new)
+    }
+    /// The time goes to PARAGON when the session was for one of its tasks. False when it has to wait.
+    private func report(_ session: Session, _ job: Job?) -> Bool {
+        guard let line = WorkLine(session, job: job, device: Device.word) else { return true }
+        return paragon.hand(line)
+    }
+    private static let waits = "Its time could not be handed to PARAGON yet; the app tries again each time it opens."
 
     // MARK: What he taps
 
@@ -149,13 +259,15 @@ final class RunCenter: NSObject, ObservableObject {
     func stop(keep: Bool) {
         guard var r = run else { return }
         let session = r.end(Date())
+        var handed = true
         // Under a minute of focus and not run to its end: nothing worth a line in History.
         if keep, Run.worthKeeping(session) {
             // A store that cannot save now (a newer version wrote the data) says so; the session stays on the timer.
-            guard store?.addSession(session) == true else { run = r; changed(); return }
+            guard self.keep(session) else { run = r; changed(); return }
             ended = session
+            handed = report(session, r.job)
         }
-        run = nil; notice = nil
+        run = nil; notice = handed ? nil : RunCenter.waits
         voice.stopSpeaking(at: .immediate)
         changed()
     }
@@ -493,16 +605,17 @@ final class RunCenter: NSObject, ObservableObject {
 
     // MARK: Pictures and screen tests
 
-    /// `-run running|paused|waiting|finished`: a session in that state, made from the first template.
+    /// `-run running|paused|waiting|finished|left` (left = it ended long ago; `-job yes` = for a task): a session in that state, made from the first template.
     private static func pictureRun(_ data: PomoData) -> Run? {
         guard let want = LaunchArg.value("-run"), var t = data.liveTemplates.first else { return nil }
         let now = Date()
         if want == "waiting" { t.autoAdvance = false }
         var r = Run(template: t, autoAdvance: true, intention: "Plan the garden beds", tags: ["planning"],
-                    now: now.addingTimeInterval(want == "finished" ? -4 * 3600 : want == "waiting" ? -150 : -683))
+                    now: now.addingTimeInterval(want == "left" ? -4 * 3600 : want == "finished" ? -Double(t.totalSeconds + 60) : want == "waiting" ? -150 : -683))
         _ = r.tick(now)
+        if LaunchArg.value("-job") != nil { r.intention = "Book the night train"; r.job = Job(projectTitle: "Plan the Kungsleden trip", task: r.intention) }
         if want == "paused" { r.pause(now) }
-        if want != "waiting", want != "finished" { r.interrupted() }
+        if want == "running" || want == "paused" { r.interrupted() }
         return r
     }
 }

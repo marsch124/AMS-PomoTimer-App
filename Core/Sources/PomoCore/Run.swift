@@ -40,6 +40,8 @@ public struct Run: Codable, Equatable, Sendable {
     public var cutShort: Bool?
     /// Paused, or waiting for a tap, since then (for the nudge after ten minutes).
     public var idleSince: Date?
+    /// The PARAGON task this session is for (0.3). Optional: a run saved by an older version has none.
+    public var job: Job?
 
     public var focusSec: Double
     public var pomodoros: Int
@@ -212,12 +214,18 @@ public struct Run: Codable, Equatable, Sendable {
         let completed = finishedAt != nil && isLastPhase && cutShort != true
         let ended = finishedAt ?? now
         since = nil; waiting = false; finishedAt = ended
-        return Session(templateID: templateID, name: name, symbol: symbol, colour: colour, startedAt: startedAt, endedAt: ended,
+        // The session's id comes from the run's: a session kept twice (the app closed in between) is one line.
+        return Session(id: "session_" + (id.hasPrefix("run_") ? String(id.dropFirst(4)) : id), templateID: templateID, name: name, symbol: symbol, colour: colour, startedAt: startedAt, endedAt: ended,
                        focusSec: Int(focusSec.rounded()), pomodoros: pomodoros, phasesDone: phasesDone, phasesTotal: steps.count,
                        completed: completed, intention: intention, tags: tags, interruptions: interruptions, now: now.toMillisecond)
     }
     /// A session is worth keeping when it ran to its end or held at least a minute of focus.
     public static func worthKeeping(_ s: Session) -> Bool { s.completed || s.focusSec >= 60 }
+
+    /// Finished, and nobody pressed Done for ten minutes: kept by itself when the app is opened next. Before that
+    /// "1 min more" and the closing note are still what he may want.
+    public static let keptAfter: TimeInterval = 600
+    public func keepsItself(_ now: Date) -> Bool { finishedAt.map { now.timeIntervalSince($0) >= Run.keptAfter } ?? false }
 
     // MARK: Inside
 

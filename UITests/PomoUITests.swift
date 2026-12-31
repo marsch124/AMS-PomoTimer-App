@@ -13,8 +13,14 @@ final class PomoUITests: XCTestCase {
     }
     private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    /// The main path, for real: start a quick timer, see it count, pause, stop and keep — and find it in History.
-    func testAQuickTimerRunsAndLandsInHistory() {
+    private func picture(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "03-" + name; shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// The main path, for real: start a quick timer, see it count, pause, stop.
+    func testAQuickTimerRunsAndStops() {
         let app = launch()
         XCTAssertTrue(el(app, "home-goal").waitForExistence(timeout: 20))
         XCTAssertTrue(el(app, "home-template-builtin_classic").exists)
@@ -34,6 +40,21 @@ final class PomoUITests: XCTestCase {
         XCTAssertNotEqual(el(app, "timer-clock").label, held, "+1 min adds a minute")
 
         el(app, "timer-stop").tap()
+        // A few seconds are nothing to keep: only "discard" is offered.
+        XCTAssertTrue(app.buttons["Stop and discard"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Stop and keep in History"].exists)
+        app.buttons["Stop and discard"].firstMatch.tap()
+        XCTAssertTrue(el(app, "home-goal").waitForExistence(timeout: 5), "the start screen is back")
+    }
+
+    /// Eleven minutes into a session for a task: the timer names task and project, and keeping it opens the note page.
+    func testASessionForATaskIsKept() {
+        let app = launch(["-run", "running", "-job", "yes"])
+        XCTAssertTrue(el(app, "timer-intention").waitForExistence(timeout: 20))
+        XCTAssertTrue(el(app, "timer-intention").label.contains("Plan the Kungsleden trip"), el(app, "timer-intention").label)
+        picture(app, "timer")
+        el(app, "timer-stop").tap()
+        XCTAssertTrue(app.buttons["Stop and keep in History"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["Stop and keep in History"].firstMatch.tap()
         // The page for the closing note opens by itself; leave it for later.
         XCTAssertTrue(el(app, "session-save").waitForExistence(timeout: 5))
@@ -55,6 +76,41 @@ final class PomoUITests: XCTestCase {
         XCTAssertFalse(el(app, "timer-ring").label.contains("Start-up"), el(app, "timer-ring").label)
         XCTAssertTrue(el(app, "timer-interrupted").exists)
     }
+
+    #if os(iOS)
+    /// Start links. `app.open` starts the app anew with the link, so each step is a link at a cold start.
+    func testStartLinksAlwaysAnswer() {
+        let task = URL(string: "amspomotimer://quick?min=25&task=Book%20the%20night%20train&project=p-0123456789ab&title=Plan%20the%20Kungsleden%20trip")!
+        func opened(_ url: URL, _ extra: [String]) -> XCUIApplication {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo"] + extra
+            app.open(url)
+            return app
+        }
+        // A page with Save is open: it says so, and the session starts when it closes.
+        var app = opened(task, ["-sheet", "newtemplate"])
+        let ok = app.alerts.buttons["OK"].firstMatch
+        XCTAssertTrue(ok.waitForExistence(timeout: 20), "the open page says that a link waits")
+        picture(app, "waits")
+        ok.tap()
+        el(app, "template-cancel").tap()
+        XCTAssertTrue(el(app, "timer-intention").waitForExistence(timeout: 10), "the link starts when the page closes")
+        XCTAssertTrue(el(app, "timer-intention").label.contains("Book the night train"))
+
+        // A session is on: a line says why nothing started.
+        app = opened(task, ["-run", "running"])
+        XCTAssertTrue(el(app, "timer-notice").waitForExistence(timeout: 20))
+        XCTAssertTrue(el(app, "timer-notice").label.contains("still running"), el(app, "timer-notice").label)
+        picture(app, "busy")
+
+        // The last one ended hours ago without Done: it is kept, the new one starts, and a line says both.
+        app = opened(task, ["-run", "left"])
+        XCTAssertTrue(el(app, "timer-intention").waitForExistence(timeout: 20))
+        XCTAssertTrue(el(app, "timer-intention").label.contains("Book the night train"), el(app, "timer-intention").label)
+        XCTAssertTrue(el(app, "timer-notice").label.contains("kept in History"), el(app, "timer-notice").label)
+        picture(app, "kept")
+    }
+    #endif
 
     func testTemplatesHistoryAndSettingsOpen() {
         var app = launch(["-open", "templates"])

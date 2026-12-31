@@ -78,12 +78,12 @@ struct HomeScreen: View {
         if let line = store.storageNotice { NoticeCard(text: line, id: "notice-storage") }
         if let added = store.broughtIn {
             Button { store.broughtIn = nil } label: {
-                NoticeCard(text: "Brought in from the web app: \(HomeScreen.words(added)). Tap to close this line.", id: "notice-brought")
+                NoticeCard(text: "Brought in from the web app: \(HomeScreen.words(added)). Tap to close this line.", symbol: "info.circle.fill", id: "notice-brought")
             }
             .buttonStyle(.plain)
         }
         if let line = center.notice {
-            Button { center.notice = nil } label: { NoticeCard(text: line + " Tap to close this line.", id: "notice-link") }.buttonStyle(.plain)
+            Button { center.notice = nil } label: { NoticeCard(text: line + " Tap to close this line.", symbol: "info.circle.fill", id: "notice-link") }.buttonStyle(.plain)
         }
         if center.noticesOff {
             NoticeCard(text: "Notices are switched off for PomoTimer in this \(Device.word)'s Settings: a phase change cannot ring while the app is not in front.", alarm: true, id: "notice-notices")
