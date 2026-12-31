@@ -13,6 +13,15 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.3.1", date: "31 Dec 2026", new: [
+            "A session for a PARAGON task now tells PARAGON the real hours you worked: one line for each stretch of focus, in whole minutes, without pauses and breaks. Before, it told only when you stopped and how many minutes, so after a long pause the time stood at the wrong hours in PARAGON, or in the next day's note.",
+            "PARAGON 429 or newer has Start a Pomodoro in a task's menu. It opens this app with the task, and the time comes back under Worked.",
+        ], changed: [
+            "A session you began before this update is still told the old way, with the moment you stopped and the minutes.",
+        ], fixed: [
+            "Skip in the last phase and then 1 min more: the whole phase was counted as focus time, also the part you had skipped. Now only the time that really ran counts, and the session is still shown as ended early.",
+            "If PARAGON's own clock ran on the same project during your pause, minutes of the Pomodoro could go missing in PARAGON, or count twice. With the real hours only a minute at the edge can still differ, where both clocks touch the same minute.",
+        ]),
         ChangeEntry(version: "0.3", date: "31 Dec 2026", new: [
             "A session can be for a task of PARAGON: a start link may carry the task and its project. The timer shows both, and the task goes into History as what you worked on.",
             "When you keep such a session, its focus time is laid ready for PARAGON on this device. A coming PARAGON version reads it and offers the button to start; until then only the preparation is done.",

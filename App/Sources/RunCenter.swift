@@ -198,7 +198,7 @@ final class RunCenter: NSObject, ObservableObject {
             let end = session.endedAt
             let time = end.formatted(date: .omitted, time: .shortened)
             line = "“\(session.name)” ended \(Calendar.current.isDateInToday(end) ? "at \(time)" : "on \(end.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(time)") and was kept in History."
-            if !report(session, r.job) { line += " " + RunCenter.waits }
+            if !report(session, r) { line += " " + RunCenter.waits }
         }
         run = nil
         keptLine = line
@@ -215,8 +215,8 @@ final class RunCenter: NSObject, ObservableObject {
         return store.saveSession(new)
     }
     /// The time goes to PARAGON when the session was for one of its tasks. False when it has to wait.
-    private func report(_ session: Session, _ job: Job?) -> Bool {
-        guard let line = WorkLine(session, job: job, device: Device.word) else { return true }
+    private func report(_ session: Session, _ run: Run) -> Bool {
+        guard let line = WorkLine(session, job: run.job, stretches: run.stretches, device: Device.word) else { return true }
         return paragon.hand(line)
     }
     private static let waits = "Its time could not be handed to PARAGON yet; the app tries again each time it opens."
@@ -265,7 +265,7 @@ final class RunCenter: NSObject, ObservableObject {
             // A store that cannot save now (a newer version wrote the data) says so; the session stays on the timer.
             guard self.keep(session) else { run = r; changed(); return }
             ended = session
-            handed = report(session, r.job)
+            handed = report(session, r)
         }
         run = nil; notice = handed ? nil : RunCenter.waits
         voice.stopSpeaking(at: .immediate)

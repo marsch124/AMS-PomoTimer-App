@@ -42,6 +42,13 @@ public struct Run: Codable, Equatable, Sendable {
     public var idleSince: Date?
     /// The PARAGON task this session is for (0.3). Optional: a run saved by an older version has none.
     public var job: Job?
+    /// When he really was in a Pomodoro phase (0.3.1): one stretch per time the clock ran, so pauses, breaks and a
+    /// phase left waiting are not in it. nil in a run begun by an older version, which would be missing its first part.
+    public var stretches: [Stretch]?
+    public struct Stretch: Codable, Equatable, Sendable {
+        public var start: Date, end: Date
+        public init(start: Date, end: Date) { self.start = start; self.end = end }
+    }
 
     public var focusSec: Double
     public var pomodoros: Int
@@ -63,6 +70,7 @@ public struct Run: Codable, Equatable, Sendable {
         index = 0; length = TimeInterval(steps.first?.seconds ?? 0); spent = 0; since = steps.isEmpty ? nil : now
         waiting = false; finishedAt = steps.isEmpty ? now : nil; idleSince = nil
         focusSec = 0; pomodoros = 0; phasesDone = 0; creditedSpent = 0; creditedDone = false
+        stretches = []
     }
 
     /// One single Pomodoro, no other phases.
@@ -134,6 +142,7 @@ public struct Run: Codable, Equatable, Sendable {
     public mutating func tick(_ now: Date) -> [Event] {
         var events: [Event] = []
         while state == .running, let end = phaseEnd, end <= now {
+            mark(end)
             credit(elapsed: length, rangOut: true)
             if isLastPhase {
                 since = nil; spent = length; finishedAt = end
@@ -166,6 +175,7 @@ public struct Run: Codable, Equatable, Sendable {
 
     public mutating func pause(_ now: Date) {
         guard state == .running else { return }
+        mark(now)
         spent = elapsed(now); since = nil; idleSince = now
     }
     public mutating func resume(_ now: Date) {
@@ -185,20 +195,26 @@ public struct Run: Codable, Equatable, Sendable {
     /// After a phase rang out: "1 min more" reopens it for that long. It is not counted a second time.
     public mutating func extend(by seconds: TimeInterval, _ now: Date) {
         guard state == .waiting || state == .finished, seconds > 0 else { return }
-        finishedAt = nil; waiting = false; idleSince = nil; cutShort = nil
-        spent = length; length += seconds; since = now
+        finishedAt = nil; waiting = false; idleSince = nil
+        // (A run skipped to its end by 0.3 says less in `spent` than was counted.) Skipped before it was done: it stays
+        // "ended early" until the phase really counts as done.
+        spent = max(spent, creditedSpent)
+        length = spent + seconds; since = now
     }
     /// Leaves the phase on now and starts another one (skip, back, or a tap in the phase list).
     public mutating func jump(to target: Int, _ now: Date) {
         guard finishedAt == nil, steps.indices.contains(target) else { return }
+        mark(now)
         if !waiting { credit(elapsed: elapsed(now), rangOut: false) }
         enter(target, at: now)
     }
     public mutating func skip(_ now: Date) {
         guard finishedAt == nil else { return }
         if isLastPhase {
+            mark(now)
             if !waiting { credit(elapsed: elapsed(now), rangOut: false) }
-            since = nil; waiting = false; finishedAt = now; cutShort = !creditedDone
+            // What really ran, so "1 min more" goes on from there and never counts the part that was skipped.
+            spent = elapsed(now); since = nil; waiting = false; finishedAt = now; cutShort = !creditedDone
         } else { jump(to: index + 1, now) }
     }
     /// Back: the phase on now from its start, or — within its first five seconds — the phase before it.
@@ -210,6 +226,7 @@ public struct Run: Codable, Equatable, Sendable {
 
     /// Ends the session now and hands back what goes into History.
     public mutating func end(_ now: Date) -> Session {
+        mark(now)
         if finishedAt == nil, !waiting { credit(elapsed: elapsed(now), rangOut: false) }
         let completed = finishedAt != nil && isLastPhase && cutShort != true
         let ended = finishedAt ?? now
@@ -231,7 +248,15 @@ public struct Run: Codable, Equatable, Sendable {
 
     private mutating func enter(_ i: Int, at: Date) {
         index = i; length = TimeInterval(steps[i].seconds); spent = 0; since = at
-        waiting = false; idleSince = nil; creditedSpent = 0; creditedDone = false
+        waiting = false; idleSince = nil; cutShort = nil; creditedSpent = 0; creditedDone = false
+    }
+
+    /// The clock stops, or goes on in another phase, at `at`: what ran until then is one stretch. Called before
+    /// `since` changes; nothing when the clock is not running or this is no Pomodoro phase.
+    private mutating func mark(_ at: Date) {
+        guard let since, step?.knownKind.isFocus == true, let phaseEnd else { return }
+        let end = min(at, phaseEnd)
+        if end > since { stretches?.append(Stretch(start: since, end: end)) }
     }
 
     /// Adds what the phase on now has earned since the last time: focus seconds, and "done" once.
@@ -243,7 +268,7 @@ public struct Run: Codable, Equatable, Sendable {
         // rings out early and does not count; one made longer counts as soon as it rings out.
         _ = rangOut
         if !creditedDone, elapsed >= TimeInterval(step.seconds) * 0.8 {
-            creditedDone = true
+            creditedDone = true; cutShort = nil
             phasesDone += 1
             if step.knownKind.isFocus { pomodoros += 1 }
         }

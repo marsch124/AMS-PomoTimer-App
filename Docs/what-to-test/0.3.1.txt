@@ -1,0 +1,5 @@
+AMS PomoTimer 0.3.1: PARAGON gets the real hours of a session. Needs PARAGON 429.
+
+1. In PARAGON, open a task's menu and choose Start a Pomodoro. This app opens with the task and its project.
+2. Work two minutes, pause for a few minutes, go on for two minutes, stop and keep the session.
+3. Go back to PARAGON: today's note has two lines under Worked, at the hours you really worked, without the pause.

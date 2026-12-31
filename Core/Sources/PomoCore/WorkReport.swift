@@ -15,14 +15,39 @@ public struct WorkLine: Codable, Equatable, Sendable {
     public var end: String
     public var focusMinutes: Int
     public var device: String
+    /// The real stretches of focus (0.3.1), oldest first, in whole minutes that add up to `focusMinutes`.
+    /// Left out when they are not known: PARAGON then goes by `end` and `focusMinutes`.
+    public var runs: [Piece]?
+    public struct Piece: Codable, Equatable, Sendable { public var start: String, end: String }
 
     /// nil when there is nothing to report: no task, or under a minute of focus.
-    public init?(_ session: Session, job: Job?, device: String) {
+    public init?(_ session: Session, job: Job?, stretches: [Run.Stretch]? = nil, device: String) {
         guard let job, !job.isEmpty, session.focusSec >= 60 else { return nil }
         key = session.id; project = job.project; projectTitle = job.projectTitle; task = job.task; taskID = job.taskID
         end = session.endedAt.formatted(.iso8601)
         focusMinutes = Int((Double(session.focusSec) / 60).rounded())
         self.device = device
+        runs = WorkLine.wholeMinutes(stretches ?? [], session, focusMinutes)
+    }
+
+    /// PARAGON writes whole minutes and never counts a minute twice. So each stretch starts on its own minute, or
+    /// where the one before it stopped, and the lengths are rounded along the sum: a pause of ten seconds, or many
+    /// short stretches, cost nothing. nil when the stretches do not fit the session (the device's clock was set back).
+    static func wholeMinutes(_ real: [Run.Stretch], _ session: Session, _ focusMinutes: Int) -> [Piece]? {
+        let sum = real.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
+        guard let last = real.last, abs(sum - Double(session.focusSec)) <= 1, last.end <= session.endedAt.addingTimeInterval(1),
+              real.allSatisfy({ $0.start < $0.end }), zip(real, real.dropFirst()).allSatisfy({ $0.end <= $1.start }) else { return nil }
+        var pieces: [Piece] = [], ran = 0.0, given = 0, free = Date.distantPast
+        for (n, stretch) in real.enumerated() {
+            ran += stretch.end.timeIntervalSince(stretch.start)
+            let upTo = n == real.count - 1 ? focusMinutes : min(focusMinutes, Int((ran / 60).rounded()))
+            guard upTo > given else { continue }
+            let start = max(free, Date(timeIntervalSince1970: (stretch.start.timeIntervalSince1970 / 60).rounded(.down) * 60))
+            free = start.addingTimeInterval(Double(upTo - given) * 60)
+            given = upTo
+            pieces.append(Piece(start: start.formatted(.iso8601), end: free.formatted(.iso8601)))
+        }
+        return free <= session.endedAt.addingTimeInterval(60) ? pieces : nil
     }
 }
 
