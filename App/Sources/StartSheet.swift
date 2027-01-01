@@ -9,6 +9,7 @@ struct StartSheet: View {
     @EnvironmentObject private var center: RunCenter
     @Environment(\.dismiss) private var dismiss
     @State private var intention = ""
+    @State private var tagList = false
     @State private var tags: [String] = []
     @State private var pomodoros = 1
     @State private var waitForTap = false
@@ -38,7 +39,7 @@ struct StartSheet: View {
                             .accessibilityIdentifier("start-intention")
                     }
                     PartHeading(text: "Tags", colour: Theme.history).padding(.top, 4).padding(.leading, 4)
-                    Card { TagPicker(tags: $tags, known: store.data.allTags) }
+                    Card { TagPicker(tags: $tags, known: store.data.allTags, isOpen: $tagList) }
 
                     if template.pomodoros > 0 {
                         PartHeading(text: "Pomodoros", colour: Theme.timer).padding(.top, 4).padding(.leading, 4)
@@ -53,7 +54,7 @@ struct StartSheet: View {
                         ChoiceButton(title: "Waits for a tap", symbol: "hand.tap.fill", chosen: waitForTap, colour: Theme.alerts, id: "start-wait") { waitForTap = true }
                     }
                     Button {
-                        // A half-typed tag is only taken when its field loses the cursor: give it that moment first.
+                        // A field hands over its last autocorrection when it lets go of the cursor: give it that moment.
                         Keyboard.endEditing()
                         Task { @MainActor in
                             try? await Task.sleep(for: .milliseconds(60))
@@ -74,7 +75,7 @@ struct StartSheet: View {
                 .navigationTitle("Before you start")
                 .inlineTitle()
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("start-cancel") }
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(tagList).accessibilityIdentifier("start-cancel") }
                 }
             } else {
                 Text("This template is no longer there.").foregroundStyle(.secondary)

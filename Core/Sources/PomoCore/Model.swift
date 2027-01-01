@@ -263,6 +263,12 @@ public struct Prefs: Record, Sendable {
 /// Tags: lower case, short, no doubles, six at most.
 public enum Tags {
     public static let suggested = ["work", "study", "admin", "writing", "reading", "planning", "creative", "health"]
+    /// What the tag list offers: the suggested ones, then the ones used before, then any on this page that are
+    /// neither. No doubles.
+    public static func choices(known: [String], extra: [String]) -> [String] {
+        var seen = Set<String>()
+        return (suggested + known + extra).filter { seen.insert($0).inserted }
+    }
     public static func clean(_ list: [String]) -> [String] {
         var out: [String] = []
         for t in list {

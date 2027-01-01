@@ -130,3 +130,30 @@ final class PomoUITests: XCTestCase {
         XCTAssertTrue(el(app, "settings-whatsnew").exists)
     }
 }
+
+extension PomoUITests {
+    /// A tag is found by typing in the list, ticked, and then stands on the page.
+    func testFindingATag() {
+        let app = XCUIApplication(); app.launchArguments = ["-demo", "-sheet", "start"]; app.launch()
+        let q = { (id: String) in app.descendants(matching: .any)[id].firstMatch }
+        XCTAssertTrue(q("start-go").waitForExistence(timeout: 30))
+        for _ in 0..<6 where !(q("tag-pick").exists && q("tag-pick").isHittable) { app.swipeUp(velocity: .slow) }
+        q("tag-pick").tap()
+        let search = q("tag-pick-search")
+        XCTAssertTrue(search.waitForExistence(timeout: 10)); search.typeText("stud")
+        XCTAssertFalse(q("tag-pick-row-admin").exists)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "tag-list"; shot.lifetime = .keepAlways; add(shot)
+        q("tag-pick-row-study").tap()
+        q("tag-pick-cancel").tap()
+        XCTAssertTrue(q("tag-study").waitForExistence(timeout: 10))
+        // Up to six: then the page says why no more can be added.
+        q("tag-pick").tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        for tag in ["work", "admin", "writing", "reading", "planning", "creative", "health"] where !q("tag-full").exists {
+            let row = q("tag-pick-row-\(tag)")
+            if !row.isSelected { row.tap() }
+        }
+        q("tag-pick-cancel").tap()
+        XCTAssertTrue(q("tag-full").waitForExistence(timeout: 10))
+    }
+}

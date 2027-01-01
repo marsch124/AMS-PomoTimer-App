@@ -1,0 +1,1 @@
+0.3.4: on "Before you start", a template or a session, tap "Choose tags": all your tags with a search on top. Tick, or type a new one and tap Add.

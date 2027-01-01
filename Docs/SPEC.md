@@ -128,5 +128,14 @@ flame = days in a row, text.quote = a note, tag = a tag, play = start / on now.
 - Not in this version: a way back to PARAGON after the session.
 
 ## 15. Text boxes that are seen (0.3.2)
-Every typed field wears one box (`App/Sources/SeenBox.swift`): padding 8 × 5 points, corner 7, white by day and white at 10 % by night, an edge of the text colour at 28 % by day and 38 % by night. Same on iPhone, iPad and Mac: template name, phase name, phase minutes, new tag, closing note, "What you meant to work on", and "What will you work on?" on the start sheet.
+Every typed field wears one box (`App/Sources/SeenBox.swift`): padding 8 × 5 points, corner 7, white by day and white at 10 % by night, an edge of the text colour at 28 % by day and 38 % by night. Same on iPhone, iPad and Mac: template name, phase name, phase minutes, closing note, "What you meant to work on", and "What will you work on?" on the start sheet.
 From 0.3.3 the box's edge belongs to the field (a tap there starts typing), and the minutes box is 52 points wide, set outside the box.
+
+## Tags in a list with a search (0.3.4)
+- `App/Sources/SearchPick.swift` is the shared list, copied unchanged from AMS-Claude-Rules: popover on Mac and iPad, sheet on iPhone.
+- Before you start, template editor and session page: the tags switched on stand as chips (tap = off, `tag-<name>`); "Choose tags…" (`tag-pick`) opens the list, several ticks, Done closes.
+- Offered in this order (`Tags.choices`): the eight suggested, then used tags by how often, then any on the page; no cap any more (before: 24). "Add" takes a new one, cleaned as before (lower case, 20 letters).
+- Six at most: with six on, the page says "Six tags at most: switch one off first." beside the button (`tag-full`); the list says it in the empty search box and where nothing matches, and has no Add line. A typed tag that was not added is dropped at Done.
+- While the list is open, Cancel and Save of the page wait.
+- The symbol grid of a template stays: fifteen signs picked by sight, they have no names to search.
+- Tests: `Tests/SearchPickTests.swift` (no app needed), `TagChoicesTests` in Core, screen test `testFindingATag`.

@@ -4,86 +4,72 @@ import PomoCore
 
 // MARK: - Tags
 
-/// Tags to pick: tap one to switch it on or off, or type another one. Six at most.
-/// The suggested tags are always offered; `known` = the ones he has used before.
+/// Tags to pick: the ones switched on stand as chips (tap one to switch it off); the list with a search has them
+/// all and takes a new one. Six at most. The suggested tags are always offered; `known` = the ones he has used before.
 struct TagPicker: View {
     @Binding var tags: [String]
     var known: [String]
+    /// Tells a page with Cancel and Save that the list is open.
+    var isOpen: Binding<Bool>? = nil
     @Environment(\.colorScheme) private var scheme
-    @State private var typed = ""
-    /// Typed here: stays in sight when switched off again.
+    /// Typed here: stays in the list when switched off again.
     @State private var added: [String] = []
-    @State private var full = false
-    @FocusState private var typing: Bool
 
-    init(tags: Binding<[String]>, known: [String]) {
-        _tags = tags
-        self.known = known
-    }
-
-    private var offered: [String] {
-        var out: [String] = []
-        for t in Tags.suggested + known where !out.contains(t) { out.append(t) }
-        out = Array(out.prefix(24))
-        for t in tags + added where !out.contains(t) { out.append(t) }
-        return out
+    private var full: Bool { tags.count >= 6 }
+    /// With six on, the list itself says why there is no new one to add: where it says what to type, and where
+    /// nothing matches. (Not as a detail of the tags: that would be searched.)
+    private var words: PickWords {
+        var w = PickWords.english
+        if full { w.search = "Six at most: switch one off"; w.nothing = { _ in "Six tags at most: switch one off first." } }
+        return w
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.gap) {
-            TagFlow(spacing: Theme.gap) {
-                ForEach(offered, id: \.self) { chip($0) }
+            if !tags.isEmpty {
+                TagFlow(spacing: Theme.gap) {
+                    ForEach(tags, id: \.self) { chip($0) }
+                }
             }
             HStack(spacing: Theme.gap) {
-                TextField("Another tag", text: $typed)
-                    .font(.body)
-                    .autocorrectionDisabled()
-                    .focused($typing)
-                    .onSubmit { add() }
-                    .inputBox()
-                    .accessibilityIdentifier("tag-new")
-                Button { add() } label: { Label("Add", systemImage: "plus").padding(.horizontal, 12) }
-                    .buttonStyle(TintButtonStyle(colour: Theme.history, height: 36))
+                SearchPickButton(items: Tags.choices(known: known, extra: tags + added).map { PickItem(id: $0, name: $0) },
+                                 chosen: Set(tags), several: true, label: "Choose tags\u{2026}", tint: Theme.ink(Theme.history, scheme), words: words, key: "tag-pick", isOpen: isOpen,
+                                 add: full ? nil : { add($0) }) { toggle($0) }
                     .fixedSize()
-                    .accessibilityIdentifier("tag-add")
+                if full {
+                    Text("Six tags at most: switch one off first.").font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("tag-full")
+                }
             }
-            if full {
-                Text("Six tags at most: switch one off first.").font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("tag-full")
-            }
+            .frame(minHeight: 34)
         }
-        // A tag typed but not added yet is taken when he leaves the field (or saves the page).
-        .onChange(of: typing) { _, on in if !on { add() } }
     }
 
     private func chip(_ tag: String) -> some View {
-        let on = tags.contains(tag)
-        return Button { toggle(tag) } label: {
+        Button { toggle(tag) } label: {
             Text(tag).font(.subheadline.weight(.semibold)).lineLimit(1)
-                .foregroundStyle(on ? Color.white : Theme.ink(Theme.history, scheme))
+                .foregroundStyle(Color.white)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 34)
-                .background(on ? Theme.history : Theme.wash(Theme.history, scheme), in: Capsule())
+                .background(Theme.history, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityAddTraits(.isSelected)
         .accessibilityIdentifier("tag-\(tag)")
     }
 
     private func toggle(_ tag: String) {
-        full = false
         if tags.contains(tag) { tags.removeAll { $0 == tag } } else { put(tag) }
     }
-    private func add() {
+    private func add(_ typed: String) {
         guard let tag = Tags.clean([typed]).first else { return }
-        typed = ""
         if !added.contains(tag) { added.append(tag) }
         put(tag)
     }
     private func put(_ tag: String) {
-        guard !tags.contains(tag) else { return }
-        if tags.count >= 6 { full = true } else { tags.append(tag) }
+        guard !tags.contains(tag), !full else { return }
+        tags.append(tag)
     }
 }
 
@@ -352,6 +338,7 @@ struct SessionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var session: Session?
     @State private var note = ""
+    @State private var tagList = false
     @State private var intention = ""
     @State private var tags: [String] = []
     @State private var removing = false
@@ -384,11 +371,11 @@ struct SessionSheet: View {
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(justEnded ? "Later" : "Cancel") { dismiss() }.accessibilityIdentifier("session-cancel")
+                    Button(justEnded ? "Later" : "Cancel") { dismiss() }.disabled(tagList).accessibilityIdentifier("session-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     // 🚨 On the Mac this button would take plain Enter by itself, in the middle of typing.
-                    Button("Save") { save() }.keyboardShortcut(.return, modifiers: .command).accessibilityIdentifier("session-save")
+                    Button("Save") { save() }.keyboardShortcut(.return, modifiers: .command).disabled(tagList).accessibilityIdentifier("session-save")
                 }
             }
             .screenID("session-sheet")
@@ -468,7 +455,7 @@ struct SessionSheet: View {
         Card {
             VStack(alignment: .leading, spacing: Theme.gap) {
                 PartHeading(text: "Tags", colour: Theme.history)
-                TagPicker(tags: $tags, known: store.data.allTags)
+                TagPicker(tags: $tags, known: store.data.allTags, isOpen: $tagList)
             }
         }
     }
@@ -496,8 +483,8 @@ struct SessionSheet: View {
     private func save() {
         Keyboard.endEditing()
         Task { @MainActor in
-            // A tag still being typed is handed over when its field lets go of the cursor.
-            try? await Task.sleep(nanoseconds: 60_000_000)
+            // A field hands over its last autocorrection when it lets go of the cursor: give it that moment.
+            try? await Task.sleep(for: .milliseconds(60))
             // Only what this page changes, on the newest copy of the session.
             guard var s = store.data.session(sessionID) ?? session else { return }
             s.note = note.trimmingCharacters(in: .whitespacesAndNewlines)

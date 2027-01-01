@@ -147,6 +147,7 @@ struct TemplateSheet: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    @State private var tagList = false
     @State private var draft = Template()
     /// As it was when the page opened: a swipe down must not lose what was changed.
     @State private var before = Template()
@@ -223,11 +224,11 @@ struct TemplateSheet: View {
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }.accessibilityIdentifier("template-cancel")
+                    Button("Cancel") { dismiss() }.disabled(tagList).accessibilityIdentifier("template-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     // 🚨 On the Mac this button would take plain Enter by itself, in the middle of typing.
-                    Button("Save") { save() }.keyboardShortcut(.return, modifiers: .command).accessibilityIdentifier("template-save")
+                    Button("Save") { save() }.keyboardShortcut(.return, modifiers: .command).disabled(tagList).accessibilityIdentifier("template-save")
                 }
             }
             .screenID("template-sheet")
@@ -314,7 +315,7 @@ struct TemplateSheet: View {
         Card {
             VStack(alignment: .leading, spacing: Theme.gap) {
                 PartHeading(text: "Tags", colour: Theme.history)
-                TagPicker(tags: $draft.tags, known: store.data.allTags)
+                TagPicker(tags: $draft.tags, known: store.data.allTags, isOpen: $tagList)
             }
         }
     }
@@ -430,8 +431,8 @@ struct TemplateSheet: View {
     private func save() {
         Keyboard.endEditing()
         Task { @MainActor in
-            // A tag still being typed is handed over when its field lets go of the cursor.
-            try? await Task.sleep(nanoseconds: 60_000_000)
+            // A field hands over its last autocorrection when it lets go of the cursor: give it that moment.
+            try? await Task.sleep(for: .milliseconds(60))
             triedToSave = true
             guard missing == nil else { return }
             var t = draft

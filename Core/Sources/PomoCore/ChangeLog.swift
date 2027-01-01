@@ -13,6 +13,11 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.3.4", date: "1 Jan 2027", new: [
+            "Choose tags opens a list of all your tags with a search on top, ready to type in. Tick up to six; type a new one and tap Add. It is on Before you start, in a template and on a session.",
+        ], changed: [
+            "Only the tags you switched on now stand on the page; tap one to switch it off. Before: a wall of up to 24 tags and a box for a new one. The list also has the tags past the first 24.",
+        ], fixed: []),
         ChangeEntry(version: "0.3.3", date: "1 Jan 2027", new: [], changed: [
             "A click or tap on the edge of a text box starts typing too.",
         ], fixed: [
