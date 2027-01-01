@@ -469,8 +469,8 @@ private struct StepRow: View {
                             .multilineTextAlignment(.trailing)
                             .numberPad()
                             .focused($typing)
-                            .frame(width: 30)
                             .inputBox()
+                            .frame(width: 52)   // outside the box: the box takes 16 points of it
                             .accessibilityLabel("Minutes")
                             .accessibilityIdentifier("step-minutes-\(step.id)")
                         Text("min").font(.subheadline).foregroundStyle(.secondary).fixedSize()

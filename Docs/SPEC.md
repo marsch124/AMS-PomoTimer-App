@@ -1,6 +1,6 @@
 # AMS PomoTimer — specification
 
-Version 0.3.2 (build 6), 31 Dec 2026. The successor of the web app AMS PomoTimer 1.10.1 (which stays as it is).
+Version 0.3.3 (build 7), 1 Jan 2027. The successor of the web app AMS PomoTimer 1.10.1 (which stays as it is).
 
 ## 1. What it is
 A Pomodoro timer on iPhone, iPad and Mac. A **template** is a row of **phases**; starting a template runs its
@@ -129,3 +129,4 @@ flame = days in a row, text.quote = a note, tag = a tag, play = start / on now.
 
 ## 15. Text boxes that are seen (0.3.2)
 Every typed field wears one box (`App/Sources/SeenBox.swift`): padding 8 × 5 points, corner 7, white by day and white at 10 % by night, an edge of the text colour at 28 % by day and 38 % by night. Same on iPhone, iPad and Mac: template name, phase name, phase minutes, new tag, closing note, "What you meant to work on", and "What will you work on?" on the start sheet.
+From 0.3.3 the box's edge belongs to the field (a tap there starts typing), and the minutes box is 52 points wide, set outside the box.

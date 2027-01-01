@@ -13,6 +13,11 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.3.3", date: "1 Jan 2027", new: [], changed: [
+            "A click or tap on the edge of a text box starts typing too.",
+        ], fixed: [
+            "Missed in 0.3.2: in a template, the box for a phase's minutes was too narrow inside and cut the number (25). Now the whole number is seen.",
+        ]),
         ChangeEntry(version: "0.3.2", date: "31 Dec 2026", new: [], changed: [
             "Every box you type in can be seen, by day and by night: a light field with a clear edge.",
         ], fixed: [

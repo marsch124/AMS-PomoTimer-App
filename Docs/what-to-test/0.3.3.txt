@@ -1,0 +1,3 @@
+AMS PomoTimer 0.3.3 — the minutes are whole again.
+1. Templates, open one: each phase shows its full number of minutes in its box (before it was cut).
+2. Tap on the edge of a box: typing starts.
