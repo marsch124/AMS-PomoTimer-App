@@ -182,14 +182,14 @@ final class RunCenter: NSObject, ObservableObject {
     /// True when that happened (the timer, which has the line, should show).
     func opened() -> Bool {
         paragon.sayAbilities()
-        paragon.hand()
-        guard run?.keepsItself(Date()) == true, let line = keepFinished() else { return false }
+        paragon.handWaiting()
+        guard run?.keepsItself(Date()) == true, let line = keepFinished(opening: true) else { return false }
         notice = line
         return true
     }
     /// Keeps the finished session without opening the page for the closing note. The line to show; nil when it
     /// could not be kept (then the session stays on the timer; a newer version's data has its own card).
-    private func keepFinished() -> String? {
+    private func keepFinished(opening: Bool = false) -> String? {
         guard var r = run, r.state == .finished, let store, !store.needsUpdate else { return nil }
         let session = r.end(Date())
         var line = "“\(session.name)” ended without a minute of focus, so there was nothing to keep."
@@ -198,7 +198,10 @@ final class RunCenter: NSObject, ObservableObject {
             let end = session.endedAt
             let time = end.formatted(date: .omitted, time: .shortened)
             line = "“\(session.name)” ended \(Calendar.current.isDateInToday(end) ? "at \(time)" : "on \(end.formatted(.dateTime.weekday(.wide).day().month(.wide))) at \(time)") and was kept in History."
-            if !report(session, r) { line += " " + RunCenter.waits }
+            if opening {
+                // At opening the window never waits for PARAGON's folder: the time is stored here first, then handed over.
+                if let work = WorkLine(session, job: r.job, stretches: r.stretches, device: Device.word) { paragon.handWaiting(work) }
+            } else if !report(session, r) { line += " " + RunCenter.waits }
         }
         run = nil
         keptLine = line

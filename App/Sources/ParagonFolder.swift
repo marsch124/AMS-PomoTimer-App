@@ -18,8 +18,27 @@ struct ParagonFolder {
     private static let group = "group.com.schabbauer.amspara"
     #endif
 
-    private func folder() -> URL? {
-        isTestRun ? nil : FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: ParagonFolder.group)
+    /// One writer at a time: the look at opening runs away from the main thread.
+    nonisolated private static let writing = NSLock()
+
+    /// At opening: what waits is handed over away from the main thread, so the window never waits for the folder.
+    /// Afterwards only the lines that were written stop waiting.
+    func handWaiting(_ line: WorkLine? = nil) {
+        if let line, !isTestRun {
+            var lines = defaults.data(forKey: ParagonFolder.waiting).flatMap { try? JSONDecoder().decode([WorkLine].self, from: $0) } ?? []
+            lines.append(line)
+            defaults.set(try? JSONEncoder().encode(Array(lines.suffix(500))), forKey: ParagonFolder.waiting)
+        }
+        guard !isTestRun, let raw = defaults.data(forKey: ParagonFolder.waiting),
+              let lines = try? JSONDecoder().decode([WorkLine].self, from: raw), !lines.isEmpty else { return }
+        let group = ParagonFolder.group
+        Task {
+            guard await Task.detached(priority: .utility, operation: { ParagonFolder.write(lines, group) }).value else { return }
+            let done = Set(lines.map(\.key))
+            let now = defaults.data(forKey: ParagonFolder.waiting).flatMap { try? JSONDecoder().decode([WorkLine].self, from: $0) } ?? []
+            let left = now.filter { !done.contains($0.key) }
+            if left.isEmpty { defaults.removeObject(forKey: ParagonFolder.waiting) } else { defaults.set(try? JSONEncoder().encode(left), forKey: ParagonFolder.waiting) }
+        }
     }
 
     /// Takes a new line (if there is one) and writes everything that waits. False when something still waits.
@@ -33,13 +52,14 @@ struct ParagonFolder {
             defaults.set(try? JSONEncoder().encode(Array(lines.suffix(500))), forKey: ParagonFolder.waiting)
         }
         guard !lines.isEmpty else { return true }
-        guard write(lines) else { return false }
+        guard ParagonFolder.write(lines, ParagonFolder.group) else { return false }
         defaults.removeObject(forKey: ParagonFolder.waiting)
         return true
     }
 
-    private func write(_ lines: [WorkLine]) -> Bool {
-        guard let place = folder()?.appendingPathComponent(WorkReport.folder, isDirectory: true) else { return false }
+    nonisolated private static func write(_ lines: [WorkLine], _ group: String) -> Bool {
+        writing.lock(); defer { writing.unlock() }
+        guard let place = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appendingPathComponent(WorkReport.folder, isDirectory: true) else { return false }
         let file = place.appendingPathComponent(WorkReport.file)
         let existing = try? Data(contentsOf: file)
         // There, and not to be read just now: never written over.
@@ -50,14 +70,19 @@ struct ParagonFolder {
 
     /// Says what this version can do; written only when it changed.
     func sayAbilities() {
-        guard let place = folder()?.appendingPathComponent(AppAbilities.folder, isDirectory: true),
-              let build = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") else { return }
-        let file = place.appendingPathComponent(AppAbilities.file)
-        guard let data = AppAbilities.data(build: build, existing: try? Data(contentsOf: file)) else { return }
-        _ = ParagonFolder.put(data, file)
+        guard !isTestRun, let build = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") else { return }
+        let group = ParagonFolder.group
+        // Away from the main thread: the system can keep this folder waiting, and the window must not wait with it.
+        Task.detached(priority: .utility) {
+            guard let place = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
+                .appendingPathComponent(AppAbilities.folder, isDirectory: true) else { return }
+            let file = place.appendingPathComponent(AppAbilities.file)
+            guard let data = AppAbilities.data(build: build, existing: try? Data(contentsOf: file)) else { return }
+            _ = ParagonFolder.put(data, file)
+        }
     }
 
-    private static func put(_ data: Data, _ file: URL) -> Bool {
+    nonisolated private static func put(_ data: Data, _ file: URL) -> Bool {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             #if os(iOS)

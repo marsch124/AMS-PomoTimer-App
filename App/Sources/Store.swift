@@ -281,6 +281,8 @@ final class Store: ObservableObject {
                 }
             } else if r.listKnown || Date().timeIntervalSince(startedLooking) > 45 {
                 // This device HOLDS records and iCloud lists no file: writing them cannot destroy anything.
+                // Not listed yet after 45 seconds: the write itself waits until iCloud has said what exists, or a second file could stand beside the real one.
+                if !r.listKnown { startedEmpty = true }
                 sharedLoaded = true; setState(.ready)
                 scheduleSave()
             } else {
@@ -1168,11 +1170,14 @@ final class FileWatcher: NSObject, NSFilePresenter, @unchecked Sendable {
     private var query: NSMetadataQuery?
     private let lock = NSLock()
     private var known = false
+    /// When iCloud first answered with an empty list: the 30 seconds count from here.
+    private var emptySince: Date?
     private var has = false
     private var listening = false
 
-    /// True once iCloud has answered what exists in the app's folder.
-    var cloudListIsKnown: Bool { lock.lock(); defer { lock.unlock() }; return known }
+    /// True once iCloud has answered what exists in the app's folder. On a brand-new device the first answer is often
+    /// an empty list given before iCloud has fetched its list: "no file" only counts 30 seconds after that answer.
+    var cloudListIsKnown: Bool { lock.lock(); defer { lock.unlock() }; return known && (has || emptySince.map { Date().timeIntervalSince($0) > 30 } ?? false) }
     /// True when iCloud's list holds the file (whether or not it is on this device).
     var cloudHasFile: Bool { lock.lock(); defer { lock.unlock() }; return has }
 
@@ -1222,9 +1227,11 @@ final class FileWatcher: NSObject, NSFilePresenter, @unchecked Sendable {
         q.disableUpdates()
         for i in 0..<q.resultCount { if let item = q.result(at: i) as? NSMetadataItem, let n = item.value(forAttribute: NSMetadataItemFSNameKey) as? String { names.append(n) } }
         q.enableUpdates()
-        lock.lock(); known = true; has = names.contains { $0 == own }; lock.unlock()
+        lock.lock(); known = true; has = names.contains { $0 == own }; if has { emptySince = nil } else if emptySince == nil { emptySince = Date() }; lock.unlock()
         changed()
         // The content often lands a moment after iCloud's list changed: one more look then.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.changed() }
+        // "No file" counts only after 30 seconds (see cloudListIsKnown): one more look then.
+        if !cloudHasFile { DispatchQueue.main.asyncAfter(deadline: .now() + 31) { [weak self] in self?.changed() } }
     }
 }

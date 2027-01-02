@@ -1,6 +1,6 @@
 # AMS PomoTimer — specification
 
-Version 0.3.3 (build 7), 1 Jan 2027. The successor of the web app AMS PomoTimer 1.10.1 (which stays as it is).
+Version 0.3.5 (build 9), 2 Jan 2027. The successor of the web app AMS PomoTimer 1.10.1 (which stays as it is).
 
 ## 1. What it is
 A Pomodoro timer on iPhone, iPad and Mac. A **template** is a row of **phases**; starting a template runs its
@@ -139,3 +139,8 @@ From 0.3.3 the box's edge belongs to the field (a tap there starts typing), and 
 - While the list is open, Cancel and Save of the page wait.
 - The symbol grid of a template stays: fifteen signs picked by sight, they have no names to search.
 - Tests: `Tests/SearchPickTests.swift` (no app needed), `TagChoicesTests` in Core, screen test `testFindingATag`.
+
+## 0.3.5 (build 9), 2 Jan 2027: repairs
+
+- Found by reading the code, never seen happening. `Store.load()`, no file found, this device holds records, 45 seconds without iCloud's list: the store goes on, but the first write waits (`startedEmpty`) until iCloud has listed its folder or the file turns up. The device's own copy is written as always; it looks again every 20 seconds. "No file" counts only 30 seconds after iCloud's first empty answer, because a new device's first list is often empty; a file that iCloud lists but has not brought yet holds the write too. "Start without waiting" goes the same way.
+- At opening, `ParagonFolder.sayAbilities()` and `handWaiting()` work away from the main thread, one writer at a time; only lines that were written stop waiting. The end of a session still hands over at once, so its page can say when the time has to wait.

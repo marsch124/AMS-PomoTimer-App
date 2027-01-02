@@ -13,6 +13,10 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.3.5", date: "2 Jan 2027", new: [], changed: [], fixed: [
+            "On a new device with a slow start of iCloud, the app now waits for iCloud's answer before it saves there. Before: after 45 seconds it could make a second data file beside the real one, and what stood in it could be missed. Your change is always kept on the device itself meanwhile.",
+            "The window no longer waits for PARAGON's shared folder when the app opens.",
+        ]),
         ChangeEntry(version: "0.3.4", date: "1 Jan 2027", new: [
             "Choose tags opens a list of all your tags with a search on top, ready to type in. Tick up to six; type a new one and tap Add. It is on Before you start, in a template and on a session.",
         ], changed: [
